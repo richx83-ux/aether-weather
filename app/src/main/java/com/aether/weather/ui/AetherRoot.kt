@@ -20,10 +20,12 @@ import com.aether.weather.ui.screens.SettingsOverlay
 @Composable
 fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val colors = inkColors(state.atmosphere.lightInk)
+    val sky = state.displayedAtmosphere
+    val colors = inkColors(sky.lightInk)
 
     Box(Modifier.fillMaxSize()) {
-        AtmosphereBackdrop(state.atmosphere)
+        // Same particle sky for Landing + Forecast; Settings can preview overrides.
+        AtmosphereBackdrop(sky)
 
         when (state.screen) {
             AetherScreen.Landing -> LandingScreen(
@@ -49,7 +51,9 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                 onLocationMode = viewModel::setLocationMode,
                 onTempUnit = viewModel::setTempUnit,
                 onPlaceQuery = viewModel::onPlaceQuery,
-                onPickPlace = viewModel::pickPlace
+                onPickPlace = viewModel::pickPlace,
+                onAtmospherePreview = viewModel::setAtmospherePreview,
+                onAtmospherePreviewNight = viewModel::setAtmospherePreviewNight
             )
         }
 

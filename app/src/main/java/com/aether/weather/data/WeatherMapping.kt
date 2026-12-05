@@ -208,12 +208,39 @@ object WeatherMapping {
         val popTerm = (precipProbability / 100f).coerceIn(0f, 1f) * 0.45f
         val mmTerm = (precipMm / 8.0).toFloat().coerceIn(0f, 1f) * 0.55f
         var intensity = (popTerm + mmTerm).coerceIn(0.12f, 1f)
-        if (mode == PrecipMode.Storm) intensity = intensity.coerceAtLeast(0.72f)
+        // Keep particles visible on forecast days even when mm is low but code is wet.
+        intensity = when (mode) {
+            PrecipMode.Storm -> intensity.coerceAtLeast(0.75f)
+            PrecipMode.Rain, PrecipMode.Snow -> intensity.coerceAtLeast(0.42f)
+            PrecipMode.Mixed -> intensity.coerceAtLeast(0.38f)
+            PrecipMode.None -> 0f
+        }
         val wind = (windKmh / 45.0).toFloat().coerceIn(0.08f, 1f)
         return state.copy(
             precipMode = mode,
             precipIntensity = intensity,
             windStrength = wind
         )
+    }
+
+    /** Settings live preview — not persisted; live weather remains the default driver. */
+    fun previewAtmosphere(feel: WeatherFeel, isNight: Boolean): AtmosphereState {
+        val code = when (feel) {
+            WeatherFeel.Clear, WeatherFeel.WarmPartly, WeatherFeel.Night -> 0
+            WeatherFeel.Cloudy -> 3
+            WeatherFeel.Fog -> 45
+            WeatherFeel.Rain -> 63
+            WeatherFeel.Snow -> 73
+            WeatherFeel.Storm -> 95
+        }
+        val base = atmosphereFor(code, isDay = !isNight)
+        val (pop, mm, wind) = when (feel) {
+            WeatherFeel.Rain -> Triple(85, 5.0, 22.0)
+            WeatherFeel.Snow -> Triple(80, 4.0, 14.0)
+            WeatherFeel.Storm -> Triple(95, 12.0, 38.0)
+            WeatherFeel.Cloudy -> Triple(35, 0.4, 16.0)
+            else -> Triple(5, 0.0, 10.0)
+        }
+        return withPrecip(base, code, pop, mm, wind)
     }
 }

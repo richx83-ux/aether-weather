@@ -11,6 +11,7 @@ import com.aether.weather.data.SettingsStore
 import com.aether.weather.data.TempUnit
 import com.aether.weather.data.UserSettings
 import com.aether.weather.data.WeatherBundle
+import com.aether.weather.data.WeatherFeel
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherRepository
 import com.aether.weather.data.WeatherUiStatus
@@ -22,6 +23,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class AetherScreen { Landing, Forecast }
+
+/** Settings Background browser — session-only; live weather remains the default. */
+enum class AtmospherePreviewKind { Live, Clear, Cloudy, Rain, Snow, Storm }
 
 /**
  * Day browse focus:
@@ -42,8 +46,10 @@ data class AetherUiState(
     val placeQuery: String = "",
     val placeSuggestions: List<GeoPlace> = emptyList(),
     val atmosphere: AtmosphereState = WeatherMapping.atmosphereForFeel(
-        com.aether.weather.data.WeatherFeel.Clear
-    )
+        WeatherFeel.Clear
+    ),
+    val atmospherePreviewKind: AtmospherePreviewKind = AtmospherePreviewKind.Live,
+    val atmospherePreviewNight: Boolean = false
 ) {
     /** Pager page: 0 = Now, 1..n = days[0..n-1] */
     val pagerPage: Int
@@ -51,6 +57,22 @@ data class AetherUiState(
 
     val selectedDayIndex: Int
         get() = focusedDayIndex ?: 0
+
+    /** Backdrop shown behind UI (preview while browsing in Settings). */
+    val displayedAtmosphere: AtmosphereState
+        get() = when (atmospherePreviewKind) {
+            AtmospherePreviewKind.Live -> atmosphere
+            AtmospherePreviewKind.Clear ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Clear, atmospherePreviewNight)
+            AtmospherePreviewKind.Cloudy ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Cloudy, atmospherePreviewNight)
+            AtmospherePreviewKind.Rain ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Rain, atmospherePreviewNight)
+            AtmospherePreviewKind.Snow ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Snow, atmospherePreviewNight)
+            AtmospherePreviewKind.Storm ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Storm, atmospherePreviewNight)
+        }
 }
 
 class WeatherViewModel(application: Application) : AndroidViewModel(application) {
@@ -175,8 +197,29 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun openSettings() = _state.update { it.copy(settingsOpen = true) }
-    fun closeSettings() = _state.update { it.copy(settingsOpen = false, placeSuggestions = emptyList()) }
+    fun openSettings() = _state.update {
+        it.copy(
+            settingsOpen = true,
+            atmospherePreviewKind = AtmospherePreviewKind.Live,
+            atmospherePreviewNight = false
+        )
+    }
+
+    fun closeSettings() = _state.update {
+        it.copy(
+            settingsOpen = false,
+            placeSuggestions = emptyList(),
+            atmospherePreviewKind = AtmospherePreviewKind.Live
+        )
+    }
+
+    fun setAtmospherePreview(kind: AtmospherePreviewKind) {
+        _state.update { it.copy(atmospherePreviewKind = kind) }
+    }
+
+    fun setAtmospherePreviewNight(night: Boolean) {
+        _state.update { it.copy(atmospherePreviewNight = night) }
+    }
 
     fun setLocationMode(mode: LocationMode) {
         viewModelScope.launch { settingsStore.setLocationMode(mode) }

@@ -51,14 +51,15 @@ fun PrecipParticleLayer(
         sim.configure(state.precipMode, state.precipIntensity, state.windStrength)
     }
 
-    LaunchedEffect(state.precipMode) {
+    // Keep the frame loop alive across Landing ↔ Forecast and preview switches.
+    LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             withFrameNanos { now ->
                 if (last == 0L) last = now
                 val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.048f)
                 last = now
-                if (widthPx > 1f && heightPx > 1f) {
+                if (widthPx > 1f && heightPx > 1f && sim.isActive()) {
                     sim.step(dt, widthPx, heightPx)
                     frameTick++
                 }
@@ -150,7 +151,10 @@ private class PrecipSimulator {
         }
     }
 
+    fun isActive(): Boolean = mode != PrecipMode.None && intensity > 0.01f
+
     fun step(dt: Float, w: Float, h: Float) {
+        if (!isActive()) return
         val wantStreaks = when (mode) {
             PrecipMode.Storm -> (70 + intensity * 70).toInt()
             PrecipMode.Rain, PrecipMode.Mixed -> (40 + intensity * 55).toInt()

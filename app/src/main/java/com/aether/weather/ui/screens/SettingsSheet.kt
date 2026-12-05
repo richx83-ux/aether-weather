@@ -1,9 +1,13 @@
 package com.aether.weather.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,10 +32,12 @@ import com.aether.weather.data.GeoPlace
 import com.aether.weather.data.LocationMode
 import com.aether.weather.data.TempUnit
 import com.aether.weather.ui.AetherUiState
+import com.aether.weather.ui.AtmospherePreviewKind
 import com.aether.weather.ui.theme.Ink
 import com.aether.weather.ui.theme.InkMuted
 import com.aether.weather.ui.theme.InkSoft
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsOverlay(
     state: AetherUiState,
@@ -39,13 +45,16 @@ fun SettingsOverlay(
     onLocationMode: (LocationMode) -> Unit,
     onTempUnit: (TempUnit) -> Unit,
     onPlaceQuery: (String) -> Unit,
-    onPickPlace: (GeoPlace) -> Unit
+    onPickPlace: (GeoPlace) -> Unit,
+    onAtmospherePreview: (AtmospherePreviewKind) -> Unit,
+    onAtmospherePreviewNight: (Boolean) -> Unit
 ) {
     Box(Modifier.fillMaxSize()) {
+        // Scrim is lighter so the live atmosphere preview stays visible behind the sheet.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0x470E1420))
+                .background(Color(0x280E1420))
                 .clickable(onClick = onDismiss)
         )
         Column(
@@ -53,7 +62,7 @@ fun SettingsOverlay(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color(0xB8FFFFFF))
+                .background(Color(0xCCFFFFFF))
                 .padding(horizontal = 22.dp, vertical = 12.dp)
                 .verticalScroll(rememberScrollState())
         ) {
@@ -70,7 +79,13 @@ fun SettingsOverlay(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Settings", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(
+                    "Settings",
+                    color = Ink,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
                 Text(
                     "Done",
                     color = Ink,
@@ -154,6 +169,56 @@ fun SettingsOverlay(
             )
 
             Spacer(Modifier.height(22.dp))
+            SectionLabel("Background")
+            Text(
+                "Live preview on the sky behind this sheet. Weather stays condition-linked unless you browse here.",
+                color = InkMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 10.dp)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PreviewChip("Live", state.atmospherePreviewKind == AtmospherePreviewKind.Live) {
+                    onAtmospherePreview(AtmospherePreviewKind.Live)
+                }
+                PreviewChip("Clear", state.atmospherePreviewKind == AtmospherePreviewKind.Clear) {
+                    onAtmospherePreview(AtmospherePreviewKind.Clear)
+                }
+                PreviewChip("Cloudy", state.atmospherePreviewKind == AtmospherePreviewKind.Cloudy) {
+                    onAtmospherePreview(AtmospherePreviewKind.Cloudy)
+                }
+                PreviewChip("Rain", state.atmospherePreviewKind == AtmospherePreviewKind.Rain) {
+                    onAtmospherePreview(AtmospherePreviewKind.Rain)
+                }
+                PreviewChip("Snow", state.atmospherePreviewKind == AtmospherePreviewKind.Snow) {
+                    onAtmospherePreview(AtmospherePreviewKind.Snow)
+                }
+                PreviewChip("Storm", state.atmospherePreviewKind == AtmospherePreviewKind.Storm) {
+                    onAtmospherePreview(AtmospherePreviewKind.Storm)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            SegmentedTwo(
+                left = "Day",
+                right = "Night",
+                leftSelected = !state.atmospherePreviewNight,
+                onLeft = { onAtmospherePreviewNight(false) },
+                onRight = { onAtmospherePreviewNight(true) }
+            )
+            Text(
+                if (state.atmospherePreviewKind == AtmospherePreviewKind.Live) {
+                    "Showing the atmosphere for the current / selected forecast day."
+                } else {
+                    "Preview only — closes back to live weather when you tap Done."
+                },
+                color = InkMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            Spacer(Modifier.height(22.dp))
             Text(
                 "Weather data by Open-Meteo.com (CC BY 4.0)",
                 color = InkSoft,
@@ -162,6 +227,22 @@ fun SettingsOverlay(
             Spacer(Modifier.height(28.dp))
         }
     }
+}
+
+@Composable
+private fun PreviewChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (selected) Color.White else Ink,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        fontSize = 13.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Ink else Color.White)
+            .border(1.dp, if (selected) Ink else Color(0x1F1A2233), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+    )
 }
 
 @Composable
