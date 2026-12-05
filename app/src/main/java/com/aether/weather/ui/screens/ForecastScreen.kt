@@ -16,20 +16,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aether.weather.data.WeatherMapping
@@ -38,6 +43,7 @@ import com.aether.weather.ui.AetherUiState
 import com.aether.weather.ui.components.EmptyErrorBlock
 import com.aether.weather.ui.components.GlassPanel
 import com.aether.weather.ui.components.HourRowItem
+import com.aether.weather.ui.components.InkColors
 import com.aether.weather.ui.components.MetricsLine
 import com.aether.weather.ui.components.StatusBanner
 import com.aether.weather.ui.components.TopActionRow
@@ -50,6 +56,7 @@ import com.aether.weather.util.formatUpdated
 import com.aether.weather.util.formatWind
 import com.aether.weather.util.tempSuffix
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -91,6 +98,7 @@ fun ForecastScreen(
             initialPage = state.selectedDayIndex.coerceIn(0, (days.size - 1).coerceAtLeast(0)),
             pageCount = { days.size.coerceAtLeast(1) }
         )
+        val scope = rememberCoroutineScope()
         LaunchedEffect(state.selectedDayIndex, days.size) {
             val target = state.selectedDayIndex.coerceIn(0, (days.size - 1).coerceAtLeast(0))
             if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
@@ -101,6 +109,11 @@ fun ForecastScreen(
             snapshotFlow { pagerState.settledPage }
                 .distinctUntilChanged()
                 .collect { onSelectDay(it) }
+        }
+        fun goTo(page: Int) {
+            val target = page.coerceIn(0, (days.size - 1).coerceAtLeast(0))
+            scope.launch { pagerState.animateScrollToPage(target) }
+            onSelectDay(target)
         }
 
         Row(
@@ -223,6 +236,42 @@ fun ForecastScreen(
 
         Spacer(Modifier.height(10.dp))
 
+        val selectedLabel = days.getOrNull(pagerState.currentPage)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.glass)
+                .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ForecastChevron(
+                enabled = pagerState.currentPage > 0,
+                colors = colors,
+                icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                contentDescription = "Previous day",
+                onClick = { goTo(pagerState.currentPage - 1) }
+            )
+            Text(
+                selectedLabel?.weekdayLong ?: "Day",
+                color = colors.primary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
+            ForecastChevron(
+                enabled = pagerState.currentPage < days.lastIndex,
+                colors = colors,
+                icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "Next day",
+                onClick = { goTo(pagerState.currentPage + 1) }
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -259,5 +308,29 @@ fun ForecastScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ForecastChevron(
+    enabled: Boolean,
+    colors: InkColors,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) colors.primary else colors.muted.copy(alpha = 0.35f),
+            modifier = Modifier.size(32.dp)
+        )
     }
 }

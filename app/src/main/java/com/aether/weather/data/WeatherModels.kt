@@ -80,16 +80,16 @@ data class WeatherBundle(
     val timezone: String,
     val fetchedAtMillis: Long,
     val current: CurrentWeather,
-    /** Next hours from now (spans midnight); landing shows first 9. */
+    /** Next hours from now (spans midnight); landing shows first 12. */
     val nextHours: List<HourForecast>,
     val days: List<DayForecast>
 ) {
     fun hoursForLanding(focusedDayIndex: Int?): List<HourForecast> {
-        if (focusedDayIndex == null) return nextHours.take(9)
-        val day = days.getOrNull(focusedDayIndex) ?: return nextHours.take(9)
-        // For a selected day: prefer that day's daytime hours, else first 9.
+        if (focusedDayIndex == null) return nextHours.take(12)
+        val day = days.getOrNull(focusedDayIndex) ?: return nextHours.take(12)
+        // For a selected day: prefer that day's daytime hours, else first 12.
         val daytime = day.hours.filter { it.isDay }
-        return (daytime.ifEmpty { day.hours }).take(9)
+        return (daytime.ifEmpty { day.hours }).take(12)
     }
 }
 

@@ -1,7 +1,11 @@
 package com.aether.weather.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,18 +13,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aether.weather.data.DayForecast
@@ -32,6 +47,7 @@ import com.aether.weather.ui.components.CtaButton
 import com.aether.weather.ui.components.EmptyErrorBlock
 import com.aether.weather.ui.components.GlassPanel
 import com.aether.weather.ui.components.HourRowItem
+import com.aether.weather.ui.components.InkColors
 import com.aether.weather.ui.components.MetricsLine
 import com.aether.weather.ui.components.StatusBanner
 import com.aether.weather.ui.components.TopActionRow
@@ -42,6 +58,7 @@ import com.aether.weather.util.formatTemp
 import com.aether.weather.util.formatUpdated
 import com.aether.weather.util.formatWind
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -83,6 +100,7 @@ fun LandingScreen(
             initialPage = state.pagerPage.coerceIn(0, pageCount - 1),
             pageCount = { pageCount }
         )
+        val scope = rememberCoroutineScope()
 
         LaunchedEffect(state.pagerPage, pageCount) {
             val target = state.pagerPage.coerceIn(0, pageCount - 1)
@@ -96,39 +114,12 @@ fun LandingScreen(
                 .collect { onPagerPage(it) }
         }
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1
-        ) { page ->
-            val focusedDay = if (page == 0) null else page - 1
-            LandingDayPage(
-                weather = weather,
-                focusedDayIndex = focusedDay,
-                state = state,
-                onRefresh = onRefresh,
-                onSettings = onSettings,
-                onOpenForecast = onOpenForecast
-            )
+        fun goTo(page: Int) {
+            val target = page.coerceIn(0, pageCount - 1)
+            scope.launch { pagerState.animateScrollToPage(target) }
+            onPagerPage(target)
         }
-    }
-}
 
-@Composable
-private fun LandingDayPage(
-    weather: WeatherBundle,
-    focusedDayIndex: Int?,
-    state: AetherUiState,
-    onRefresh: () -> Unit,
-    onSettings: () -> Unit,
-    onOpenForecast: () -> Unit
-) {
-    val colors = inkColors(state.atmosphere.lightInk)
-    val unit = state.settings.tempUnit
-    val day: DayForecast? = focusedDayIndex?.let { weather.days.getOrNull(it) }
-    val hours = weather.hoursForLanding(focusedDayIndex)
-
-    Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -146,95 +137,244 @@ private fun LandingDayPage(
 
         Spacer(Modifier.height(10.dp))
 
-        if (day == null) {
-            // Live now
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WeatherGlyph(
-                    WeatherMapping.iconFor(weather.current.weatherCode, weather.current.isDay),
-                    colors.primary,
-                    size = 34.dp
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    formatTemp(weather.current.temperatureC, unit),
-                    color = colors.primary,
-                    fontSize = 42.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        WeatherMapping.conditionLabel(weather.current.weatherCode, weather.current.isDay),
-                        color = colors.primary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    Text("${weather.placeName} · now", color = colors.muted, fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            val today = weather.days.firstOrNull()
-            MetricsLine(
-                feels = formatTemp(weather.current.apparentC, unit),
-                wind = formatWind(weather.current.windKmh, unit),
-                hl = if (today != null) {
-                    "${formatTemp(today.tempMaxC, unit)} / ${formatTemp(today.tempMinC, unit)}"
-                } else "—",
-                rain = formatPrecip(
-                    today?.precipProbability ?: 0,
-                    today?.precipSumMm ?: weather.current.precipMm
-                ),
-                colors = colors
+        DayNavHeader(
+            pagerState = pagerState,
+            weather = weather,
+            colors = colors,
+            onPrev = { goTo(pagerState.currentPage - 1) },
+            onNext = { goTo(pagerState.currentPage + 1) }
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Pager covers hero + hours; chevrons above make day flips reliable on phones.
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            beyondViewportPageCount = 1,
+            userScrollEnabled = true
+        ) { page ->
+            val focusedDay = if (page == 0) null else page - 1
+            LandingDayPage(
+                weather = weather,
+                focusedDayIndex = focusedDay,
+                state = state,
+                onOpenForecast = onOpenForecast
             )
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WeatherGlyph(
-                    WeatherMapping.iconFor(day.weatherCode, isDay = focusedDayIndex != 0 || weather.current.isDay),
-                    colors.primary,
-                    size = 34.dp
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    formatTemp(day.tempMaxC, unit),
-                    color = colors.primary,
-                    fontSize = 42.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Spacer(Modifier.width(10.dp))
-                Column {
+        }
+    }
+}
+
+@Composable
+private fun DayNavHeader(
+    pagerState: PagerState,
+    weather: WeatherBundle,
+    colors: InkColors,
+    onPrev: () -> Unit,
+    onNext: () -> Unit
+) {
+    val page = pagerState.currentPage
+    val canPrev = page > 0
+    val canNext = page < pagerState.pageCount - 1
+    val label = if (page == 0) {
+        "Now"
+    } else {
+        weather.days.getOrNull(page - 1)?.let { "${it.weekdayShort} ${it.dayOfMonth}" } ?: "Day"
+    }
+    val subtitle = if (page == 0) {
+        weather.placeName
+    } else {
+        weather.days.getOrNull(page - 1)?.weekdayLong ?: ""
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.glass)
+            .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NavChevron(
+            enabled = canPrev,
+            colors = colors,
+            contentDescription = "Previous day",
+            icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+            onClick = onPrev
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                label,
+                color = colors.primary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = colors.muted,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        NavChevron(
+            enabled = canNext,
+            colors = colors,
+            contentDescription = "Next day",
+            icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            onClick = onNext
+        )
+    }
+}
+
+@Composable
+private fun NavChevron(
+    enabled: Boolean,
+    colors: InkColors,
+    contentDescription: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) colors.primary else colors.muted.copy(alpha = 0.35f),
+            modifier = Modifier.size(32.dp)
+        )
+    }
+}
+
+@Composable
+private fun LandingDayPage(
+    weather: WeatherBundle,
+    focusedDayIndex: Int?,
+    state: AetherUiState,
+    onOpenForecast: () -> Unit
+) {
+    val colors = inkColors(state.atmosphere.lightInk)
+    val unit = state.settings.tempUnit
+    val day: DayForecast? = focusedDayIndex?.let { weather.days.getOrNull(it) }
+    val hours = weather.hoursForLanding(focusedDayIndex)
+
+    Column(Modifier.fillMaxSize()) {
+        // Non-scrolling hero — easier horizontal swipe target than the hour list.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        ) {
+            if (day == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeatherGlyph(
+                        WeatherMapping.iconFor(weather.current.weatherCode, weather.current.isDay),
+                        colors.primary,
+                        size = 34.dp
+                    )
+                    Spacer(Modifier.width(10.dp))
                     Text(
-                        WeatherMapping.conditionLabel(
+                        formatTemp(weather.current.temperatureC, unit),
+                        color = colors.primary,
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            WeatherMapping.conditionLabel(
+                                weather.current.weatherCode,
+                                weather.current.isDay
+                            ),
+                            color = colors.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text("${weather.placeName} · now", color = colors.muted, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                val today = weather.days.firstOrNull()
+                MetricsLine(
+                    feels = formatTemp(weather.current.apparentC, unit),
+                    wind = formatWind(weather.current.windKmh, unit),
+                    hl = if (today != null) {
+                        "${formatTemp(today.tempMaxC, unit)} / ${formatTemp(today.tempMinC, unit)}"
+                    } else {
+                        "—"
+                    },
+                    rain = formatPrecip(
+                        today?.precipProbability ?: 0,
+                        today?.precipSumMm ?: weather.current.precipMm
+                    ),
+                    colors = colors
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeatherGlyph(
+                        WeatherMapping.iconFor(
                             day.weatherCode,
                             isDay = focusedDayIndex != 0 || weather.current.isDay
                         ),
-                        color = colors.primary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        colors.primary,
+                        size = 34.dp
                     )
+                    Spacer(Modifier.width(10.dp))
                     Text(
-                        "${weather.placeName} · ${day.weekdayLong}",
-                        color = colors.muted,
-                        fontSize = 12.sp
+                        formatTemp(day.tempMaxC, unit),
+                        color = colors.primary,
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            WeatherMapping.conditionLabel(
+                                day.weatherCode,
+                                isDay = focusedDayIndex != 0 || weather.current.isDay
+                            ),
+                            color = colors.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            "${weather.placeName} · ${day.weekdayLong}",
+                            color = colors.muted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
+                MetricsLine(
+                    feels = formatTemp(day.apparentMaxC, unit),
+                    wind = formatWind(day.windMaxKmh, unit),
+                    hl = "${formatTemp(day.tempMaxC, unit)} / ${formatTemp(day.tempMinC, unit)}",
+                    rain = formatPrecip(day.precipProbability, day.precipSumMm),
+                    colors = colors
+                )
             }
+
             Spacer(Modifier.height(8.dp))
-            MetricsLine(
-                feels = formatTemp(day.apparentMaxC, unit),
-                wind = formatWind(day.windMaxKmh, unit),
-                hl = "${formatTemp(day.tempMaxC, unit)} / ${formatTemp(day.tempMinC, unit)}",
-                rain = formatPrecip(day.precipProbability, day.precipSumMm),
-                colors = colors
-            )
+            Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
+            Spacer(Modifier.height(12.dp))
+            CtaButton("10-day forecast", colors, onOpenForecast)
         }
 
-        Spacer(Modifier.height(8.dp))
-        Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
-
-        Spacer(Modifier.height(12.dp))
-        CtaButton("10-day forecast", colors, onOpenForecast)
-
-        Spacer(Modifier.height(12.dp))
         GlassPanel(colors, Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize()) {
                 Row(
@@ -242,7 +382,7 @@ private fun LandingDayPage(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        if (day == null) "Next 9 hours" else day.weekdayLong,
+                        if (day == null) "Next 12 hours" else "Hour by hour",
                         color = colors.primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp

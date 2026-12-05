@@ -40,7 +40,7 @@ object ForecastMapper {
         val now = LocalDateTime.now(zone)
         val hourFloor = now.withMinute(0).withSecond(0).withNano(0)
         val hourFloorMillis = hourFloor.atZone(zone).toInstant().toEpochMilli()
-        // Next hours from now (may cross midnight) — landing shows 9 of these.
+        // Next hours from now (may cross midnight) — landing shows 12 of these.
         val nextHours = hours
             .filter { it.epochMillis >= hourFloorMillis }
             .sortedBy { it.epochMillis }
