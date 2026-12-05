@@ -38,21 +38,12 @@ object ForecastMapper {
         }
 
         val now = LocalDateTime.now(zone)
-        val todayHours = hours.filter {
-            val t = LocalDateTime.ofInstant(
-                java.time.Instant.ofEpochMilli(it.epochMillis),
-                zone
-            )
-            t.toLocalDate() == now.toLocalDate() && !t.isBefore(now.withMinute(0).withSecond(0).withNano(0))
-        }.ifEmpty {
-            hours.filter {
-                val t = LocalDateTime.ofInstant(
-                    java.time.Instant.ofEpochMilli(it.epochMillis),
-                    zone
-                )
-                t.toLocalDate() == now.toLocalDate()
-            }
-        }
+        val hourFloor = now.withMinute(0).withSecond(0).withNano(0)
+        val hourFloorMillis = hourFloor.atZone(zone).toInstant().toEpochMilli()
+        // Next hours from now (may cross midnight) — landing shows 9 of these.
+        val nextHours = hours
+            .filter { it.epochMillis >= hourFloorMillis }
+            .sortedBy { it.epochMillis }
 
         val days = daily.time.indices.take(10).mapNotNull { i ->
             val raw = daily.time.getOrNull(i) ?: return@mapNotNull null
@@ -94,7 +85,7 @@ object ForecastMapper {
                 windKmh = current.windSpeed10m,
                 precipMm = current.precipitation
             ),
-            todayHours = todayHours,
+            nextHours = nextHours,
             days = days
         )
     }

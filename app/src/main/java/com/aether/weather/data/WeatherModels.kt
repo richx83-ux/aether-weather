@@ -80,9 +80,18 @@ data class WeatherBundle(
     val timezone: String,
     val fetchedAtMillis: Long,
     val current: CurrentWeather,
-    val todayHours: List<HourForecast>,
+    /** Next hours from now (spans midnight); landing shows first 9. */
+    val nextHours: List<HourForecast>,
     val days: List<DayForecast>
-)
+) {
+    fun hoursForLanding(focusedDayIndex: Int?): List<HourForecast> {
+        if (focusedDayIndex == null) return nextHours.take(9)
+        val day = days.getOrNull(focusedDayIndex) ?: return nextHours.take(9)
+        // For a selected day: prefer that day's daytime hours, else first 9.
+        val daytime = day.hours.filter { it.isDay }
+        return (daytime.ifEmpty { day.hours }).take(9)
+    }
+}
 
 data class GeoPlace(
     val id: Long,

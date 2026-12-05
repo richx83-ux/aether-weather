@@ -30,7 +30,8 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                 state = state,
                 onRefresh = { viewModel.refresh(force = true) },
                 onSettings = viewModel::openSettings,
-                onOpenForecast = viewModel::openForecast
+                onOpenForecast = viewModel::openForecast,
+                onPagerPage = viewModel::onPagerPage
             )
             AetherScreen.Forecast -> ForecastScreen(
                 state = state,

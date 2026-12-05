@@ -58,7 +58,7 @@ class WeatherRepository(
                         timezone = "UTC",
                         fetchedAtMillis = 0L,
                         current = CurrentWeather(0.0, 0.0, 0, true, 0.0, 0.0),
-                        todayHours = emptyList(),
+                        nextHours = emptyList(),
                         days = emptyList()
                     ) to WeatherUiStatus.EmptyError(
                         e.message ?: "No connection and nothing saved yet."

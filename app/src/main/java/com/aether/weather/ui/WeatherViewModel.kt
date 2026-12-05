@@ -23,20 +23,35 @@ import kotlinx.coroutines.launch
 
 enum class AetherScreen { Landing, Forecast }
 
+/**
+ * Day browse focus:
+ * - null = live “now” (landing current)
+ * - 0..n-1 = a forecast day
+ *
+ * Swipe cycles now ↔ day0 ↔ … ↔ day9.
+ */
 data class AetherUiState(
     val settings: UserSettings = UserSettings(),
     val weather: WeatherBundle? = null,
     val status: WeatherUiStatus = WeatherUiStatus.Loading,
     val refreshing: Boolean = false,
     val screen: AetherScreen = AetherScreen.Landing,
-    val selectedDayIndex: Int = 0,
+    /** null = Now; otherwise index into weather.days */
+    val focusedDayIndex: Int? = null,
     val settingsOpen: Boolean = false,
     val placeQuery: String = "",
     val placeSuggestions: List<GeoPlace> = emptyList(),
     val atmosphere: AtmosphereState = WeatherMapping.atmosphereForFeel(
         com.aether.weather.data.WeatherFeel.Clear
     )
-)
+) {
+    /** Pager page: 0 = Now, 1..n = days[0..n-1] */
+    val pagerPage: Int
+        get() = focusedDayIndex?.let { it + 1 } ?: 0
+
+    val selectedDayIndex: Int
+        get() = focusedDayIndex ?: 0
+}
 
 class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsStore(application)
@@ -66,7 +81,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             }
             val settings = _state.value.settings
             val (bundle, status) = repository.loadWeather(settings)
-            val hasData = bundle.days.isNotEmpty() || bundle.todayHours.isNotEmpty() ||
+            val hasData = bundle.days.isNotEmpty() || bundle.nextHours.isNotEmpty() ||
                 bundle.fetchedAtMillis > 0L
             val finalStatus = when {
                 status is WeatherUiStatus.EmptyError && !hasData -> status
@@ -75,16 +90,16 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 else -> status
             }
             _state.update { current ->
-                val dayIndex = current.selectedDayIndex.coerceIn(0, (bundle.days.size - 1).coerceAtLeast(0))
+                val maxDay = (bundle.days.size - 1).coerceAtLeast(0)
+                val focused = current.focusedDayIndex?.coerceIn(0, maxDay)
                 current.copy(
                     weather = if (hasData) bundle else current.weather,
                     status = finalStatus,
                     refreshing = false,
-                    selectedDayIndex = dayIndex,
+                    focusedDayIndex = focused,
                     atmosphere = resolveAtmosphere(
-                        screen = current.screen,
                         weather = if (hasData) bundle else current.weather,
-                        dayIndex = dayIndex
+                        focusedDayIndex = focused
                     )
                 )
             }
@@ -93,19 +108,21 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun openForecast() {
         _state.update {
-            val weather = it.weather
+            val focus = it.focusedDayIndex ?: 0
             it.copy(
                 screen = AetherScreen.Forecast,
-                atmosphere = resolveAtmosphere(AetherScreen.Forecast, weather, it.selectedDayIndex)
+                focusedDayIndex = focus,
+                atmosphere = resolveAtmosphere(it.weather, focus)
             )
         }
     }
 
     fun openLanding() {
         _state.update {
+            // Keep focused day when returning, or stay on Now if null
             it.copy(
                 screen = AetherScreen.Landing,
-                atmosphere = resolveAtmosphere(AetherScreen.Landing, it.weather, it.selectedDayIndex)
+                atmosphere = resolveAtmosphere(it.weather, it.focusedDayIndex)
             )
         }
     }
@@ -115,8 +132,45 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             val weather = it.weather
             val safe = index.coerceIn(0, ((weather?.days?.size ?: 1) - 1).coerceAtLeast(0))
             it.copy(
-                selectedDayIndex = safe,
-                atmosphere = resolveAtmosphere(AetherScreen.Forecast, weather, safe)
+                focusedDayIndex = safe,
+                atmosphere = resolveAtmosphere(weather, safe)
+            )
+        }
+    }
+
+    fun focusNow() {
+        _state.update {
+            it.copy(
+                focusedDayIndex = null,
+                atmosphere = resolveAtmosphere(it.weather, null)
+            )
+        }
+    }
+
+    /** Pager page 0 = Now, 1.. = days */
+    fun onPagerPage(page: Int) {
+        _state.update {
+            val weather = it.weather
+            val dayCount = weather?.days?.size ?: 0
+            val focused = if (page <= 0) null else (page - 1).coerceIn(0, (dayCount - 1).coerceAtLeast(0))
+            it.copy(
+                focusedDayIndex = focused,
+                atmosphere = resolveAtmosphere(weather, focused)
+            )
+        }
+    }
+
+    fun shiftFocus(delta: Int) {
+        _state.update { current ->
+            val dayCount = current.weather?.days?.size ?: 0
+            if (dayCount == 0) return@update current
+            // Positions: 0=Now, 1..dayCount = days
+            val pos = (current.focusedDayIndex?.plus(1) ?: 0) + delta
+            val clamped = pos.coerceIn(0, dayCount)
+            val focused = if (clamped == 0) null else clamped - 1
+            current.copy(
+                focusedDayIndex = focused,
+                atmosphere = resolveAtmosphere(current.weather, focused)
             )
         }
     }
@@ -165,23 +219,22 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun resolveAtmosphere(
-        screen: AetherScreen,
         weather: WeatherBundle?,
-        dayIndex: Int
+        focusedDayIndex: Int?
     ): AtmosphereState {
         if (weather == null) {
             return WeatherMapping.atmosphereForFeel(com.aether.weather.data.WeatherFeel.Clear)
         }
-        return if (screen == AetherScreen.Forecast) {
-            weather.days.getOrNull(dayIndex)?.let { day ->
+        return if (focusedDayIndex == null) {
+            WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
+        } else {
+            weather.days.getOrNull(focusedDayIndex)?.let { day ->
                 WeatherMapping.atmosphereForDay(
                     day = day,
-                    isToday = dayIndex == 0,
+                    isToday = focusedDayIndex == 0,
                     isDayNow = weather.current.isDay
                 )
             } ?: WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
-        } else {
-            WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
         }
     }
 }
