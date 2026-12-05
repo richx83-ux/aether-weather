@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aether.weather.ui.atmosphere.AtmosphereBackdrop
-import com.aether.weather.ui.components.ThemeChip
 import com.aether.weather.ui.components.inkColors
 import com.aether.weather.ui.screens.ForecastScreen
 import com.aether.weather.ui.screens.LandingScreen
@@ -25,13 +24,6 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize()) {
         AtmosphereBackdrop(state.atmosphere)
-        ThemeChip(
-            label = state.atmosphere.chipLabel,
-            colors = colors,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 88.dp, end = 20.dp)
-        )
 
         when (state.screen) {
             AetherScreen.Landing -> LandingScreen(

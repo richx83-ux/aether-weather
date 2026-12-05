@@ -33,6 +33,8 @@ data class AtmosphereState(
     val dimSky: Boolean,
     val heavyClouds: Boolean,
     val warmSun: Boolean,
+    /** Local night (after sunset / is_day=0): Stratosphere base + night overlays. */
+    val isNight: Boolean = false,
     val chipLabel: String,
     val supportLine: String
 )

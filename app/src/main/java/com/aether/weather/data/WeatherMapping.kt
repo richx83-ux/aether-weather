@@ -25,20 +25,25 @@ object WeatherMapping {
         else -> "Cloudy"
     }
 
+    /** Daytime condition feel (ignores clock). */
+    fun daytimeFeel(code: Int): WeatherFeel = when (code) {
+        0 -> WeatherFeel.Clear
+        1, 2 -> WeatherFeel.WarmPartly
+        3 -> WeatherFeel.Cloudy
+        45, 48 -> WeatherFeel.Fog
+        71, 73, 75, 77, 85, 86 -> WeatherFeel.Snow
+        95, 96, 99 -> WeatherFeel.Storm
+        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> WeatherFeel.Rain
+        else -> WeatherFeel.Cloudy
+    }
+
+    /**
+     * Atmosphere from Open-Meteo weather code + local day/night.
+     * Night uses Stratosphere + moon/stars, while keeping rain/snow/storm/fog overlays.
+     */
     fun atmosphereFor(code: Int, isDay: Boolean): AtmosphereState {
-        val feel = when {
-            !isDay && code == 0 -> WeatherFeel.Night
-            !isDay && code in listOf(1, 2) -> WeatherFeel.Night
-            code == 0 -> WeatherFeel.Clear
-            code in listOf(1, 2) -> WeatherFeel.WarmPartly
-            code == 3 -> WeatherFeel.Cloudy
-            code in listOf(45, 48) -> WeatherFeel.Fog
-            code in listOf(71, 73, 75, 77, 85, 86) -> WeatherFeel.Snow
-            code in listOf(95, 96, 99) -> WeatherFeel.Storm
-            code in listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82) -> WeatherFeel.Rain
-            else -> WeatherFeel.Cloudy
-        }
-        return atmosphereForFeel(feel)
+        val feel = daytimeFeel(code)
+        return if (isDay) atmosphereForFeel(feel) else nightAtmosphere(code, feel)
     }
 
     fun atmosphereForFeel(feel: WeatherFeel): AtmosphereState = when (feel) {
@@ -50,6 +55,7 @@ object WeatherMapping {
             dimSky = false,
             heavyClouds = false,
             warmSun = false,
+            isNight = false,
             chipLabel = "Cruising · Clear",
             supportLine = "Thin cirrus and a hard blue — pressure falling slowly."
         )
@@ -61,6 +67,7 @@ object WeatherMapping {
             dimSky = false,
             heavyClouds = false,
             warmSun = true,
+            isNight = false,
             chipLabel = "Sunrise · Clear",
             supportLine = "Soft peach light and still air — the day opens gently."
         )
@@ -72,6 +79,7 @@ object WeatherMapping {
             dimSky = false,
             heavyClouds = false,
             warmSun = false,
+            isNight = false,
             chipLabel = "Cloud Line · Cloudy",
             supportLine = "Bright depth above the city — cool shade under the piles."
         )
@@ -83,6 +91,7 @@ object WeatherMapping {
             dimSky = false,
             heavyClouds = true,
             warmSun = false,
+            isNight = false,
             chipLabel = "Cloud Line · Rain",
             supportLine = "Soft curtains of rain — streets gloss under a cool sky."
         )
@@ -94,6 +103,7 @@ object WeatherMapping {
             dimSky = false,
             heavyClouds = true,
             warmSun = false,
+            isNight = false,
             chipLabel = "Cloud Line · Snow",
             supportLine = "Quiet flakes over pale blue — the city hush thickens."
         )
@@ -105,6 +115,7 @@ object WeatherMapping {
             dimSky = true,
             heavyClouds = true,
             warmSun = false,
+            isNight = false,
             chipLabel = "Stratosphere · Storm",
             supportLine = "Dark stacks and sudden light — keep the windows shut."
         )
@@ -116,6 +127,7 @@ object WeatherMapping {
             dimSky = false,
             heavyClouds = false,
             warmSun = false,
+            isNight = false,
             chipLabel = "Sunrise · Fog",
             supportLine = "Soft peach light thinned by mist — edges dissolve."
         )
@@ -124,25 +136,48 @@ object WeatherMapping {
             feel = feel,
             icon = WeatherIcon.Moon,
             lightInk = true,
-            dimSky = false,
+            dimSky = true,
             heavyClouds = false,
             warmSun = false,
+            isNight = true,
             chipLabel = "Stratosphere · Night",
             supportLine = "A thin moon and quiet air — the day is done."
         )
     }
 
-    fun atmosphereForDay(day: DayForecast): AtmosphereState {
-        val icon = iconFor(day.weatherCode, isDay = true)
-        return when (icon) {
-            WeatherIcon.Moon -> atmosphereForFeel(WeatherFeel.Night)
-            WeatherIcon.Sun -> atmosphereForFeel(WeatherFeel.Clear)
-            WeatherIcon.Partly -> atmosphereForFeel(WeatherFeel.WarmPartly)
-            WeatherIcon.Cloud -> atmosphereForFeel(WeatherFeel.Cloudy)
-            WeatherIcon.Rain -> atmosphereForFeel(WeatherFeel.Rain)
-            WeatherIcon.Snow -> atmosphereForFeel(WeatherFeel.Snow)
-            WeatherIcon.Storm -> atmosphereForFeel(WeatherFeel.Storm)
-            WeatherIcon.Fog -> atmosphereForFeel(WeatherFeel.Fog)
+    private fun nightAtmosphere(code: Int, dayFeel: WeatherFeel): AtmosphereState {
+        val clearNight = dayFeel == WeatherFeel.Clear || dayFeel == WeatherFeel.WarmPartly
+        if (clearNight) {
+            return atmosphereForFeel(WeatherFeel.Night).copy(
+                supportLine = "A thin moon and quiet air — the day is done."
+            )
         }
+        val base = atmosphereForFeel(dayFeel)
+        return base.copy(
+            palette = AtmospherePalette.Stratosphere,
+            lightInk = true,
+            dimSky = true,
+            warmSun = false,
+            isNight = true,
+            icon = iconFor(code, isDay = false),
+            chipLabel = "Stratosphere · ${conditionLabel(code, isDay = false)}",
+            supportLine = when (dayFeel) {
+                WeatherFeel.Rain -> "Night rain on dark air — the streets take the light."
+                WeatherFeel.Snow -> "Quiet flakes under a deep sky — the city hush thickens."
+                WeatherFeel.Storm -> "Dark stacks and sudden light — keep the windows shut."
+                WeatherFeel.Fog -> "Mist over a violet night — edges dissolve."
+                WeatherFeel.Cloudy -> "Cloud piles under a dark vault — cool shade holds."
+                else -> "A thin moon and quiet air — the day is done."
+            }
+        )
+    }
+
+    /**
+     * Forecast day sky: use daytime feel for upcoming days;
+     * for "today" respect current local night via [isDayNow].
+     */
+    fun atmosphereForDay(day: DayForecast, isToday: Boolean, isDayNow: Boolean): AtmosphereState {
+        val isDay = if (isToday) isDayNow else true
+        return atmosphereFor(day.weatherCode, isDay)
     }
 }

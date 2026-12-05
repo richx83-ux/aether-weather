@@ -169,10 +169,17 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         weather: WeatherBundle?,
         dayIndex: Int
     ): AtmosphereState {
-        if (weather == null) return WeatherMapping.atmosphereForFeel(com.aether.weather.data.WeatherFeel.Clear)
+        if (weather == null) {
+            return WeatherMapping.atmosphereForFeel(com.aether.weather.data.WeatherFeel.Clear)
+        }
         return if (screen == AetherScreen.Forecast) {
-            weather.days.getOrNull(dayIndex)?.let { WeatherMapping.atmosphereForDay(it) }
-                ?: WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
+            weather.days.getOrNull(dayIndex)?.let { day ->
+                WeatherMapping.atmosphereForDay(
+                    day = day,
+                    isToday = dayIndex == 0,
+                    isDayNow = weather.current.isDay
+                )
+            } ?: WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
         } else {
             WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
         }
