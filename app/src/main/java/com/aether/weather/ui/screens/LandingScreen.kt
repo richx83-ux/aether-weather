@@ -382,7 +382,7 @@ private fun LandingDayPage(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        if (day == null) "Next 12 hours" else "Hour by hour",
+                        if (day == null) "Next 12 hours" else "All day",
                         color = colors.primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp

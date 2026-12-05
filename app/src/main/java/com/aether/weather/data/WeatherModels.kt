@@ -85,11 +85,10 @@ data class WeatherBundle(
     val days: List<DayForecast>
 ) {
     fun hoursForLanding(focusedDayIndex: Int?): List<HourForecast> {
+        // Now: rolling next 12 hours. Selected day: full local day (00–23 / all available).
         if (focusedDayIndex == null) return nextHours.take(12)
         val day = days.getOrNull(focusedDayIndex) ?: return nextHours.take(12)
-        // For a selected day: prefer that day's daytime hours, else first 12.
-        val daytime = day.hours.filter { it.isDay }
-        return (daytime.ifEmpty { day.hours }).take(12)
+        return day.hours.sortedBy { it.epochMillis }
     }
 }
 
