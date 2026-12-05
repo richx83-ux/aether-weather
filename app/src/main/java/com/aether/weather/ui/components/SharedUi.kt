@@ -104,23 +104,6 @@ fun IconGlassButton(
 }
 
 @Composable
-fun ThemeChip(label: String, colors: InkColors, modifier: Modifier = Modifier) {
-    Text(
-        text = label.uppercase(),
-        color = colors.muted,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.8.sp,
-        textAlign = TextAlign.End,
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.glass)
-            .border(1.dp, colors.glassBorder, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    )
-}
-
-@Composable
 fun StatusBanner(status: WeatherUiStatus, colors: InkColors) {
     val text = when (status) {
         is WeatherUiStatus.OfflineCache -> status.message
