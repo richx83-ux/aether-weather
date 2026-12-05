@@ -17,8 +17,8 @@ Minimum requirements: Android Studio Ladybug+ (or equivalent with AGP 8.7), JDK 
 
 ## Features (v1)
 
-- **Landing** — animated atmosphere for the current condition, temp / symbol / condition, Feels · Wind · H/L · Rain, Updated + Refresh, rest-of-today hours, CTA to 10-day.
-- **Forecast** — next 10 days in a 2×5 grid; tap a day for hour-by-hour + day metrics; sky shifts to that day’s feel.
+- **Landing** — animated atmosphere for the current condition, temp / symbol / condition, Feels · Wind · H/L · Rain, Updated + icon refresh, next 9 hours, CTA to 10-day. Swipe between Now and each forecast day.
+- **Forecast** — next 10 days in a 2×5 grid; tap or swipe for hour-by-hour + day metrics; sky shifts to that day’s feel.
 - **Settings** — location Auto / Fixed (place search), °C / °F (wind km/h ↔ mph).
 - Offline last-good cache + banner; empty error + Try again.
 
