@@ -25,6 +25,14 @@ enum class WeatherIcon {
     Sun, Partly, Cloud, Rain, Storm, Snow, Fog, Moon
 }
 
+enum class PrecipMode {
+    None,
+    Rain,
+    Snow,
+    Mixed,
+    Storm
+}
+
 data class AtmosphereState(
     val palette: AtmospherePalette,
     val feel: WeatherFeel,
@@ -36,7 +44,12 @@ data class AtmosphereState(
     /** Local night (after sunset / is_day=0): Stratosphere base + night overlays. */
     val isNight: Boolean = false,
     val chipLabel: String,
-    val supportLine: String
+    val supportLine: String,
+    /** 0..1 precip intensity from Open-Meteo pop + amount. */
+    val precipIntensity: Float = 0f,
+    /** 0..1 wind strength → streak angle / bead drift. */
+    val windStrength: Float = 0.25f,
+    val precipMode: PrecipMode = PrecipMode.None
 )
 
 data class HourForecast(

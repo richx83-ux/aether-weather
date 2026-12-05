@@ -79,15 +79,6 @@ fun AtmosphereBackdrop(
         ),
         label = "rain"
     )
-    val snowPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "snow"
-    )
     val flash by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -218,31 +209,6 @@ fun AtmosphereBackdrop(
                 }
             }
 
-            if (state.feel == WeatherFeel.Rain || state.feel == WeatherFeel.Storm) {
-                for (i in 0 until 40) {
-                    val x = ((i * 37) % size.width.toInt()).toFloat()
-                    val base = ((i * 53) % size.height.toInt()).toFloat()
-                    val y = (base + rainPhase * size.height) % (size.height + 40f) - 20f
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.7f),
-                        start = Offset(x, y),
-                        end = Offset(x - 2f, y + 16f),
-                        strokeWidth = 1.5f
-                    )
-                }
-            }
-            if (state.feel == WeatherFeel.Snow) {
-                for (i in 0 until 28) {
-                    val x = ((i * 41) % size.width.toInt()).toFloat() + snowPhase * 20f
-                    val base = ((i * 67) % size.height.toInt()).toFloat()
-                    val y = (base + snowPhase * size.height) % (size.height + 20f) - 10f
-                    drawCircle(
-                        Color.White.copy(alpha = 0.9f),
-                        radius = 3.2f,
-                        center = Offset(x % size.width, y)
-                    )
-                }
-            }
             if (state.feel == WeatherFeel.Storm) {
                 drawRect(Color(0x40283250))
                 val bolt = when {
@@ -253,6 +219,9 @@ fun AtmosphereBackdrop(
                 if (bolt > 0f) drawRect(Color.White.copy(alpha = bolt))
             }
         }
+
+        // Wind-angled streaks + glass beads / snow flakes over sky (rainy-window inspired).
+        PrecipParticleLayer(state = state, modifier = Modifier.fillMaxSize())
     }
 }
 

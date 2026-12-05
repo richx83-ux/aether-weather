@@ -225,7 +225,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         if (weather == null) {
             return WeatherMapping.atmosphereForFeel(com.aether.weather.data.WeatherFeel.Clear)
         }
-        return if (focusedDayIndex == null) {
+        val base = if (focusedDayIndex == null) {
             WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
         } else {
             weather.days.getOrNull(focusedDayIndex)?.let { day ->
@@ -235,6 +235,26 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                     isDayNow = weather.current.isDay
                 )
             } ?: WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
+        }
+        return if (focusedDayIndex == null) {
+            val today = weather.days.firstOrNull()
+            WeatherMapping.withPrecip(
+                state = base,
+                weatherCode = weather.current.weatherCode,
+                precipProbability = today?.precipProbability ?: 0,
+                precipMm = maxOf(weather.current.precipMm, today?.precipSumMm ?: 0.0),
+                windKmh = weather.current.windKmh
+            )
+        } else {
+            val day = weather.days.getOrNull(focusedDayIndex)
+            if (day == null) base
+            else WeatherMapping.withPrecip(
+                state = base,
+                weatherCode = day.weatherCode,
+                precipProbability = day.precipProbability,
+                precipMm = day.precipSumMm,
+                windKmh = day.windMaxKmh
+            )
         }
     }
 }

@@ -180,4 +180,40 @@ object WeatherMapping {
         val isDay = if (isToday) isDayNow else true
         return atmosphereFor(day.weatherCode, isDay)
     }
+
+    fun precipModeFor(code: Int, feel: WeatherFeel): PrecipMode = when {
+        feel == WeatherFeel.Storm || code in listOf(95, 96, 99) -> PrecipMode.Storm
+        // Freezing rain / sleet-ish → lighter mix
+        code in listOf(66, 67) -> PrecipMode.Mixed
+        feel == WeatherFeel.Snow || code in listOf(71, 73, 75, 77, 85, 86) -> PrecipMode.Snow
+        feel == WeatherFeel.Rain || code in listOf(51, 53, 55, 56, 57, 61, 63, 65, 80, 81, 82) ->
+            PrecipMode.Rain
+        else -> PrecipMode.None
+    }
+
+    /**
+     * Attach Open-Meteo-driven precip intensity (pop + mm) and wind for particle systems.
+     */
+    fun withPrecip(
+        state: AtmosphereState,
+        weatherCode: Int,
+        precipProbability: Int,
+        precipMm: Double,
+        windKmh: Double
+    ): AtmosphereState {
+        val mode = precipModeFor(weatherCode, state.feel)
+        if (mode == PrecipMode.None) {
+            return state.copy(precipMode = PrecipMode.None, precipIntensity = 0f)
+        }
+        val popTerm = (precipProbability / 100f).coerceIn(0f, 1f) * 0.45f
+        val mmTerm = (precipMm / 8.0).toFloat().coerceIn(0f, 1f) * 0.55f
+        var intensity = (popTerm + mmTerm).coerceIn(0.12f, 1f)
+        if (mode == PrecipMode.Storm) intensity = intensity.coerceAtLeast(0.72f)
+        val wind = (windKmh / 45.0).toFloat().coerceIn(0.08f, 1f)
+        return state.copy(
+            precipMode = mode,
+            precipIntensity = intensity,
+            windStrength = wind
+        )
+    }
 }
