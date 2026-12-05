@@ -61,7 +61,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             _state.update {
                 it.copy(
                     refreshing = true,
-                    status = if (it.weather == null) WeatherUiStatus.Loading else it.status
+                    status = if (force || it.weather == null) WeatherUiStatus.Loading else it.status
                 )
             }
             val settings = _state.value.settings
