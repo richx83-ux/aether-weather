@@ -1,5 +1,43 @@
 # Aether
 
-Workspace for the Aether Android weather app.
+Mood-first Android weather app. Atmosphere follows the forecast feel (Clear / Cloudy / Rain / Snow / Storm / Fog / Night) on the locked Sunrise · Cloud Line · Cruising · Stratosphere palettes.
 
-See open PRs for the v1 Jetpack Compose project.
+## Open in Android Studio
+
+1. Clone this repository:
+   ```bash
+   git clone https://github.com/richx83-ux/aether-weather.git
+   cd aether-weather
+   ```
+2. Open the folder in **Android Studio** (File → Open → select the project root with `settings.gradle.kts`).
+3. Let Gradle sync (Android Studio will download the AGP / SDK / Compose toolchain if needed).
+4. Run the **app** configuration on an emulator or device (API 26+).
+
+Minimum requirements: Android Studio Ladybug+ (or equivalent with AGP 8.7), JDK 17, Android SDK 35.
+
+## Features (v1)
+
+- **Landing** — animated atmosphere for the current condition, temp / symbol / condition, Feels · Wind · H/L · Rain, Updated + Refresh, rest-of-today hours, CTA to 10-day.
+- **Forecast** — next 10 days in a 2×5 grid; tap a day for hour-by-hour + day metrics; sky shifts to that day’s feel.
+- **Settings** — location Auto / Fixed (place search), °C / °F (wind km/h ↔ mph).
+- Offline last-good cache + banner; empty error + Try again.
+
+## Weather data
+
+Forecast and geocoding from **[Open-Meteo](https://open-meteo.com/)**.
+
+> Weather data by Open-Meteo.com ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+## Stack
+
+Kotlin · Jetpack Compose · Material 3 · OkHttp · Kotlinx Serialization · DataStore · Play Services Location
+
+## Project layout
+
+```
+app/src/main/java/com/aether/weather/
+  data/          Open-Meteo client, mapping, cache, settings
+  ui/atmosphere/ Condition-linked sky + overlays
+  ui/screens/    Landing, Forecast, Settings
+  ui/components/ Glass panels, icons, shared chrome
+```

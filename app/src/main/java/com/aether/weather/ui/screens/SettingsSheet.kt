@@ -1,0 +1,221 @@
+package com.aether.weather.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aether.weather.data.GeoPlace
+import com.aether.weather.data.LocationMode
+import com.aether.weather.data.TempUnit
+import com.aether.weather.ui.AetherUiState
+import com.aether.weather.ui.theme.Ink
+import com.aether.weather.ui.theme.InkMuted
+import com.aether.weather.ui.theme.InkSoft
+
+@Composable
+fun SettingsOverlay(
+    state: AetherUiState,
+    onDismiss: () -> Unit,
+    onLocationMode: (LocationMode) -> Unit,
+    onTempUnit: (TempUnit) -> Unit,
+    onPlaceQuery: (String) -> Unit,
+    onPickPlace: (GeoPlace) -> Unit
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x470E1420))
+                .clickable(onClick = onDismiss)
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Color(0xB8FFFFFF))
+                .padding(horizontal = 22.dp, vertical = 12.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 16.dp)
+                    .height(4.dp)
+                    .fillMaxWidth(0.12f)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0x331A2233))
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Settings", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(
+                    "Done",
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x141A2233))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+
+            Spacer(Modifier.height(22.dp))
+            SectionLabel("Location")
+            SegmentedTwo(
+                left = "Auto",
+                right = "Fixed",
+                leftSelected = state.settings.locationMode == LocationMode.Auto,
+                onLeft = { onLocationMode(LocationMode.Auto) },
+                onRight = { onLocationMode(LocationMode.Fixed) }
+            )
+            Text(
+                if (state.settings.locationMode == LocationMode.Auto) {
+                    "Uses device location for “now”."
+                } else {
+                    "Search and pin a place."
+                },
+                color = InkMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            if (state.settings.locationMode == LocationMode.Fixed) {
+                Spacer(Modifier.height(12.dp))
+                Text("Place", color = InkMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = state.placeQuery.ifBlank { state.settings.fixedPlaceName },
+                    onValueChange = onPlaceQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search city") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0x1F1A2233),
+                        unfocusedBorderColor = Color(0x1F1A2233),
+                        focusedContainerColor = Color(0xD9FFFFFF),
+                        unfocusedContainerColor = Color(0xD9FFFFFF)
+                    )
+                )
+                state.placeSuggestions.forEach { place ->
+                    Text(
+                        place.displayName,
+                        color = Ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onPickPlace(place) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+            SectionLabel("Units")
+            SegmentedTwo(
+                left = "°C",
+                right = "°F",
+                leftSelected = state.settings.tempUnit == TempUnit.Celsius,
+                onLeft = { onTempUnit(TempUnit.Celsius) },
+                onRight = { onTempUnit(TempUnit.Fahrenheit) }
+            )
+            Text(
+                "Wind follows: km/h with °C, mph with °F. Rain amount in mm.",
+                color = InkMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+
+            Spacer(Modifier.height(22.dp))
+            Text(
+                "Weather data by Open-Meteo.com (CC BY 4.0)",
+                color = InkSoft,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        color = InkMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(bottom = 10.dp)
+    )
+}
+
+@Composable
+private fun SegmentedTwo(
+    left: String,
+    right: String,
+    leftSelected: Boolean,
+    onLeft: () -> Unit,
+    onRight: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x0F1A2233))
+            .padding(3.dp)
+    ) {
+        SegmentChip(left, leftSelected, Modifier.weight(1f), onLeft)
+        SegmentChip(right, !leftSelected, Modifier.weight(1f), onRight)
+    }
+}
+
+@Composable
+private fun SegmentChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Color.White else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) Ink else InkSoft,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 14.sp
+        )
+    }
+}
