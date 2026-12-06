@@ -41,12 +41,8 @@ fun WeatherGlyph(
     val colored = style == WeatherGlyphStyle.Colored
     Canvas(modifier = modifier.size(size)) {
         val s = this.size.minDimension
-        // Day Simple needs a heavier stroke than night neon — frosted glass washes thin ink.
-        val strokeW = s * when {
-            colored -> 0.090f
-            onDarkSky -> 0.078f
-            else -> 0.100f
-        }
+        // Neon line weight (thin). Day keeps slate ink for contrast — not a fat stroke.
+        val strokeW = s * if (colored) 0.078f else 0.072f
         val stroke = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
         // Bright sky: never trust a light tint for Simple — same slate path as Colored day.
         val palette = when {
@@ -56,23 +52,17 @@ fun WeatherGlyph(
             else -> NeonPalette.simpleDay()
         }
         if (!onDarkSky) {
-            // Soft slate disc behind the glyph so line-art holds over sky / glass wash.
-            drawCircle(
-                color = Color(0x3390A8C0),
-                radius = s * 0.48f,
-                center = Offset(s * 0.5f, s * 0.5f)
-            )
-            // Opaque-ish understroke (not a faint alpha bump on the main stroke).
+            // Hairline understroke only — contrast without thickening the cloud outline.
             val halo = Stroke(
-                width = strokeW * 2.05f,
+                width = strokeW * 1.35f,
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round
             )
             val haloPalette = NeonPalette(
-                cloud = Color(0xE6101824),
-                warm = Color(0xE6281400),
-                precip = Color(0xE6082038),
-                accent = Color(0xE6101824)
+                cloud = Color(0x66101824),
+                warm = Color(0x66281400),
+                precip = Color(0x66082038),
+                accent = Color(0x66101824)
             )
             drawAetherGlyph(icon, s, halo, haloPalette)
         }
