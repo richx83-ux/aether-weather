@@ -7,10 +7,11 @@ val Sunrise33 = Color(0xFFFDD2C7)
 val Sunrise67 = Color(0xFFFCA3A4)
 val Sunrise100 = Color(0xFFE78DA5)
 
-val Cloud0 = Color(0xFFB7E3FB)
-val Cloud33 = Color(0xFFABE0FD)
-val Cloud67 = Color(0xFF87CAFA)
-val Cloud100 = Color(0xFFE4C3EA)
+/** Overcast / rain / drizzle — cool desaturated grey (less blue wash). */
+val Cloud0 = Color(0xFFB4BDC6)
+val Cloud33 = Color(0xFF9AA5B0)
+val Cloud67 = Color(0xFF7E8996)
+val Cloud100 = Color(0xFF66707C)
 
 val Cruising0 = Color(0xFF64C5FC)
 val Cruising33 = Color(0xFF59BEFD)

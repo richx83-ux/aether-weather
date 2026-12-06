@@ -49,6 +49,7 @@ import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
 import com.aether.weather.ui.atmosphere.settledSnowDraw
 import com.aether.weather.ui.atmosphere.snowShelf
+import com.aether.weather.ui.components.ConditionBadges
 import com.aether.weather.ui.components.EmptyErrorBlock
 import com.aether.weather.ui.components.GlassPanel
 import com.aether.weather.ui.components.HourRowItem
@@ -304,6 +305,7 @@ private fun LandingDayPage(
                 .padding(bottom = 10.dp)
         ) {
             if (day == null) {
+                val today = weather.days.firstOrNull()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WeatherGlyph(
                         icon = WeatherMapping.iconFor(weather.current.weatherCode, weather.current.isDay),
@@ -319,7 +321,14 @@ private fun LandingDayPage(
                         fontSize = 42.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
+                    ConditionBadges(
+                        tempC = minOf(weather.current.temperatureC, weather.current.apparentC),
+                        windKmh = weather.current.windKmh,
+                        precipProbability = today?.precipProbability ?: 0,
+                        tint = colors.primary
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
                             WeatherMapping.conditionLabel(
@@ -334,7 +343,6 @@ private fun LandingDayPage(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                val today = weather.days.firstOrNull()
                 MetricsLine(
                     feels = formatTemp(weather.current.apparentC, unit),
                     wind = formatWind(weather.current.windKmh, unit),
@@ -368,7 +376,14 @@ private fun LandingDayPage(
                         fontSize = 42.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
+                    ConditionBadges(
+                        tempC = minOf(day.tempMaxC, day.apparentMaxC),
+                        windKmh = day.windMaxKmh,
+                        precipProbability = day.precipProbability,
+                        tint = colors.primary
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
                             WeatherMapping.conditionLabelForDay(

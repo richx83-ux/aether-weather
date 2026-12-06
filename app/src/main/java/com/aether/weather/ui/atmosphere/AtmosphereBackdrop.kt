@@ -84,13 +84,31 @@ fun AtmosphereBackdrop(
         label = "flash"
     )
     val rayPulse by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1f,
+        initialValue = 0.72f,
+        targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(5200, easing = LinearEasing),
+            animation = tween(3800, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "rays"
+    )
+    val sunOrbit by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(42000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sunOrbit"
+    )
+    val sunBreath by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "sunBreath"
     )
 
     Box(
@@ -123,19 +141,35 @@ fun AtmosphereBackdrop(
 
             when (state.feel) {
                 WeatherFeel.Clear -> if (!state.isNight) {
-                    val sunCenter = Offset(size.width * 0.78f, size.height * 0.22f + floatY)
-                    drawSoftSunRays(sunCenter, rayPulse, strength = 0.55f)
+                    val orbitRad = Math.toRadians(sunOrbit.toDouble())
+                    val sunCenter = Offset(
+                        size.width * (0.76f + 0.04f * cos(orbitRad).toFloat()),
+                        size.height * (0.20f + 0.025f * sin(orbitRad).toFloat()) + floatY
+                    )
+                    drawSoftSunRays(
+                        sunCenter = sunCenter,
+                        pulse = rayPulse,
+                        strength = 0.78f,
+                        rotationDeg = sunOrbit * 0.35f,
+                        rayCount = 10
+                    )
+                    val glow = 78f * sunBreath
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFFFFF8E8),
+                                Color(0xFFFFFBF0),
                                 Color(0xFFFFE29A),
                                 Color(0xFFFFC060).copy(alpha = 0f)
                             ),
                             center = sunCenter,
-                            radius = 70f
+                            radius = glow
                         ),
-                        radius = 70f,
+                        radius = glow,
+                        center = sunCenter
+                    )
+                    drawCircle(
+                        color = Color(0xFFFFF3C8).copy(alpha = 0.55f + 0.25f * ((sunBreath - 0.94f) / 0.14f)),
+                        radius = 18f * sunBreath,
                         center = sunCenter
                     )
                 }
@@ -203,24 +237,28 @@ fun AtmosphereBackdrop(
 private fun DrawScope.drawSoftSunRays(
     sunCenter: Offset,
     pulse: Float,
-    strength: Float
+    strength: Float,
+    rotationDeg: Float = 0f,
+    rayCount: Int = 7
 ) {
-    val rayLen = size.minDimension * 0.85f
-    val count = 7
-    for (i in 0 until count) {
-        val angle = -0.55f + i * (1.1f / (count - 1))
-        val half = 0.045f + (i % 2) * 0.02f
+    val rayLen = size.minDimension * 0.92f
+    val rot = Math.toRadians(rotationDeg.toDouble()).toFloat()
+    val span = 1.25f
+    val start = -span / 2f
+    for (i in 0 until rayCount) {
+        val angle = start + i * (span / (rayCount - 1).coerceAtLeast(1)) + rot
+        val half = 0.038f + (i % 2) * 0.018f
         val tip = sunCenter + Offset(
             x = cos(angle) * rayLen,
             y = sin(angle) * rayLen
         )
         val left = sunCenter + Offset(
-            x = cos(angle - half) * rayLen * 0.15f,
-            y = sin(angle - half) * rayLen * 0.15f
+            x = cos(angle - half) * rayLen * 0.14f,
+            y = sin(angle - half) * rayLen * 0.14f
         )
         val right = sunCenter + Offset(
-            x = cos(angle + half) * rayLen * 0.15f,
-            y = sin(angle + half) * rayLen * 0.15f
+            x = cos(angle + half) * rayLen * 0.14f,
+            y = sin(angle + half) * rayLen * 0.14f
         )
         val path = Path().apply {
             moveTo(sunCenter.x, sunCenter.y)
@@ -233,8 +271,8 @@ private fun DrawScope.drawSoftSunRays(
             path = path,
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFF2C8).copy(alpha = 0.22f * strength * pulse),
-                    Color(0xFFFFE0A0).copy(alpha = 0.08f * strength * pulse),
+                    Color(0xFFFFF2C8).copy(alpha = 0.28f * strength * pulse),
+                    Color(0xFFFFE0A0).copy(alpha = 0.10f * strength * pulse),
                     Color.Transparent
                 ),
                 center = sunCenter,

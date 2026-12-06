@@ -219,12 +219,13 @@ object WeatherMapping {
             lightInk = false,
             dimSky = false,
             heavyClouds = false,
-            warmSun = false,
+            warmSun = true,
             isNight = false,
             chipLabel = "Cruising · Clear",
             supportLine = "Thin cirrus and a hard blue — pressure falling slowly.",
-            cloudDensity = 0.16f,
-            windStrength = 0.18f
+            // Clear day: sky + animated sun, no decorative cumulus.
+            cloudDensity = 0f,
+            windStrength = 0.12f
         )
         WeatherFeel.WarmPartly -> AtmosphereState(
             palette = AtmospherePalette.Sunrise,
@@ -250,8 +251,8 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Cloud Line · Cloudy",
-            supportLine = "Bright depth above the city — cool shade under the piles.",
-            cloudDensity = 0.74f,
+            supportLine = "Cool grey depth — shade under the piles.",
+            cloudDensity = 0.78f,
             windStrength = 0.32f
         )
         WeatherFeel.Rain -> AtmosphereState(
@@ -259,13 +260,13 @@ object WeatherMapping {
             feel = feel,
             icon = WeatherIcon.Rain,
             lightInk = false,
-            dimSky = false,
+            dimSky = true,
             heavyClouds = true,
             warmSun = false,
             isNight = false,
             chipLabel = "Cloud Line · Rain",
-            supportLine = "Soft curtains of rain — streets gloss under a cool sky.",
-            cloudDensity = 0.88f,
+            supportLine = "Grey curtains of rain — streets gloss under a cool sky.",
+            cloudDensity = 0.90f,
             windStrength = 0.4f
         )
         WeatherFeel.Snow -> AtmosphereState(
@@ -273,12 +274,12 @@ object WeatherMapping {
             feel = feel,
             icon = WeatherIcon.Snow,
             lightInk = false,
-            dimSky = false,
+            dimSky = true,
             heavyClouds = true,
             warmSun = false,
             isNight = false,
             chipLabel = "Cloud Line · Snow",
-            supportLine = "Quiet flakes over pale blue — the city hush thickens.",
+            supportLine = "Quiet flakes over a grey vault — the city hush thickens.",
             cloudDensity = 0.88f,
             windStrength = 0.28f
         )
@@ -402,7 +403,7 @@ object WeatherMapping {
         feel == WeatherFeel.Cloudy || weatherCode == 3 -> 0.74f
         feel == WeatherFeel.WarmPartly || weatherCode in listOf(1, 2) -> 0.46f
         feel == WeatherFeel.Fog || weatherCode in listOf(45, 48) -> 0.30f
-        feel == WeatherFeel.Clear || weatherCode == 0 -> 0.16f // light cirrus
+        feel == WeatherFeel.Clear || weatherCode == 0 -> 0f // clear: no decorative clouds
         feel == WeatherFeel.Night -> 0.10f
         else -> 0.55f
     }
