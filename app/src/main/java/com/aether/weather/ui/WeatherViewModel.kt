@@ -161,6 +161,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         _state.update {
             val weather = it.weather
             val safe = index.coerceIn(0, ((weather?.days?.size ?: 1) - 1).coerceAtLeast(0))
+            android.util.Log.d(
+                "AetherNav",
+                "ViewModel.selectDay($safe) was=${it.focusedDayIndex}"
+            )
             it.copy(
                 focusedDayIndex = safe,
                 atmosphere = resolveAtmosphere(weather, safe)
