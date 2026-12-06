@@ -157,14 +157,39 @@ fun ForecastScreen(
                     if (pagerState.currentPage != target) {
                         pagerState.animateScrollToPage(target)
                     }
-                    kotlinx.coroutines.yield()
-                    val destination = rootScroll.maxValue
-                    Log.d(NAV_TAG, "scrollToDetail max=$destination")
-                    if (destination > 0) {
-                        rootScroll.animateScrollTo(destination, animationSpec = tween(280))
+                    // Do not scroll the body to max — that used to hide the pinned
+                    // settings/refresh chrome. Keep scroll near top so header stays put.
+                    if (rootScroll.value > 0) {
+                        rootScroll.animateScrollTo(0, animationSpec = tween(200))
                     }
                 }
             }
+
+            // Pinned chrome — never inside verticalScroll (focusDay must not hide settings).
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        weather.placeName,
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        "Next 10 days · ${tempSuffix(unit)}",
+                        color = colors.muted,
+                        fontSize = 11.sp
+                    )
+                }
+                TopActionRow(colors, state.refreshing, onRefresh, onSettings)
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
+            Spacer(Modifier.height(10.dp))
 
             Column(
                 modifier = Modifier
@@ -172,31 +197,6 @@ fun ForecastScreen(
                     .fillMaxWidth()
                     .verticalScroll(rootScroll)
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            weather.placeName,
-                            color = colors.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            "Next 10 days · ${tempSuffix(unit)}",
-                            color = colors.muted,
-                            fontSize = 11.sp
-                        )
-                    }
-                    TopActionRow(colors, state.refreshing, onRefresh, onSettings)
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
-                Spacer(Modifier.height(10.dp))
-
                 GlassPanel(colors, Modifier.fillMaxWidth()) {
                     Column {
                         Text(
