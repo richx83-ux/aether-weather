@@ -47,9 +47,11 @@ data class AtmosphereState(
     val supportLine: String,
     /** 0..1 precip intensity from Open-Meteo pop + amount. */
     val precipIntensity: Float = 0f,
-    /** 0..1 wind strength → streak angle / bead drift. */
+    /** 0..1 wind strength → streak angle / bead drift / cloud parallax. */
     val windStrength: Float = 0.25f,
-    val precipMode: PrecipMode = PrecipMode.None
+    val precipMode: PrecipMode = PrecipMode.None,
+    /** 0..1 cumulus / cirrus cover for drifting cloud field. */
+    val cloudDensity: Float = 0f
 )
 
 data class HourForecast(

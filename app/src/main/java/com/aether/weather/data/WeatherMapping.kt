@@ -57,7 +57,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Cruising · Clear",
-            supportLine = "Thin cirrus and a hard blue — pressure falling slowly."
+            supportLine = "Thin cirrus and a hard blue — pressure falling slowly.",
+            cloudDensity = 0.16f,
+            windStrength = 0.18f
         )
         WeatherFeel.WarmPartly -> AtmosphereState(
             palette = AtmospherePalette.Sunrise,
@@ -69,7 +71,9 @@ object WeatherMapping {
             warmSun = true,
             isNight = false,
             chipLabel = "Sunrise · Clear",
-            supportLine = "Soft peach light and still air — the day opens gently."
+            supportLine = "Soft peach light and still air — the day opens gently.",
+            cloudDensity = 0.46f,
+            windStrength = 0.22f
         )
         WeatherFeel.Cloudy -> AtmosphereState(
             palette = AtmospherePalette.CloudLine,
@@ -81,7 +85,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Cloud Line · Cloudy",
-            supportLine = "Bright depth above the city — cool shade under the piles."
+            supportLine = "Bright depth above the city — cool shade under the piles.",
+            cloudDensity = 0.74f,
+            windStrength = 0.32f
         )
         WeatherFeel.Rain -> AtmosphereState(
             palette = AtmospherePalette.CloudLine,
@@ -93,7 +99,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Cloud Line · Rain",
-            supportLine = "Soft curtains of rain — streets gloss under a cool sky."
+            supportLine = "Soft curtains of rain — streets gloss under a cool sky.",
+            cloudDensity = 0.88f,
+            windStrength = 0.4f
         )
         WeatherFeel.Snow -> AtmosphereState(
             palette = AtmospherePalette.CloudLine,
@@ -105,7 +113,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Cloud Line · Snow",
-            supportLine = "Quiet flakes over pale blue — the city hush thickens."
+            supportLine = "Quiet flakes over pale blue — the city hush thickens.",
+            cloudDensity = 0.88f,
+            windStrength = 0.28f
         )
         WeatherFeel.Storm -> AtmosphereState(
             palette = AtmospherePalette.Stratosphere,
@@ -117,7 +127,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Stratosphere · Storm",
-            supportLine = "Dark stacks and sudden light — keep the windows shut."
+            supportLine = "Dark stacks and sudden light — keep the windows shut.",
+            cloudDensity = 1f,
+            windStrength = 0.7f
         )
         WeatherFeel.Fog -> AtmosphereState(
             palette = AtmospherePalette.Sunrise,
@@ -129,7 +141,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = false,
             chipLabel = "Sunrise · Fog",
-            supportLine = "Soft peach light thinned by mist — edges dissolve."
+            supportLine = "Soft peach light thinned by mist — edges dissolve.",
+            cloudDensity = 0.30f,
+            windStrength = 0.12f
         )
         WeatherFeel.Night -> AtmosphereState(
             palette = AtmospherePalette.Stratosphere,
@@ -141,7 +155,9 @@ object WeatherMapping {
             warmSun = false,
             isNight = true,
             chipLabel = "Stratosphere · Night",
-            supportLine = "A thin moon and quiet air — the day is done."
+            supportLine = "A thin moon and quiet air — the day is done.",
+            cloudDensity = 0.10f,
+            windStrength = 0.15f
         )
     }
 
@@ -191,8 +207,20 @@ object WeatherMapping {
         else -> PrecipMode.None
     }
 
+    /** Cover density for drifting cloud field from WMO code + feel. */
+    fun cloudDensityFor(weatherCode: Int, feel: WeatherFeel, heavyClouds: Boolean): Float = when {
+        feel == WeatherFeel.Storm || weatherCode in listOf(95, 96, 99) -> 1f
+        heavyClouds || feel == WeatherFeel.Rain || feel == WeatherFeel.Snow -> 0.88f
+        feel == WeatherFeel.Cloudy || weatherCode == 3 -> 0.74f
+        feel == WeatherFeel.WarmPartly || weatherCode in listOf(1, 2) -> 0.46f
+        feel == WeatherFeel.Fog || weatherCode in listOf(45, 48) -> 0.30f
+        feel == WeatherFeel.Clear || weatherCode == 0 -> 0.16f // light cirrus
+        feel == WeatherFeel.Night -> 0.10f
+        else -> 0.55f
+    }
+
     /**
-     * Attach Open-Meteo-driven precip intensity (pop + mm) and wind for particle systems.
+     * Attach Open-Meteo-driven precip intensity (pop + mm), wind, and cloud density.
      */
     fun withPrecip(
         state: AtmosphereState,
@@ -201,9 +229,16 @@ object WeatherMapping {
         precipMm: Double,
         windKmh: Double
     ): AtmosphereState {
+        val wind = (windKmh / 45.0).toFloat().coerceIn(0.08f, 1f)
+        val density = cloudDensityFor(weatherCode, state.feel, state.heavyClouds)
         val mode = precipModeFor(weatherCode, state.feel)
         if (mode == PrecipMode.None) {
-            return state.copy(precipMode = PrecipMode.None, precipIntensity = 0f)
+            return state.copy(
+                precipMode = PrecipMode.None,
+                precipIntensity = 0f,
+                windStrength = wind,
+                cloudDensity = density
+            )
         }
         val popTerm = (precipProbability / 100f).coerceIn(0f, 1f) * 0.45f
         val mmTerm = (precipMm / 8.0).toFloat().coerceIn(0f, 1f) * 0.55f
@@ -215,11 +250,11 @@ object WeatherMapping {
             PrecipMode.Mixed -> intensity.coerceAtLeast(0.38f)
             PrecipMode.None -> 0f
         }
-        val wind = (windKmh / 45.0).toFloat().coerceIn(0.08f, 1f)
         return state.copy(
             precipMode = mode,
             precipIntensity = intensity,
-            windStrength = wind
+            windStrength = wind,
+            cloudDensity = density
         )
     }
 

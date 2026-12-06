@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.aether.weather.data.AtmospherePalette
 import com.aether.weather.data.AtmosphereState
@@ -38,6 +39,7 @@ import com.aether.weather.ui.theme.Sunrise0
 import com.aether.weather.ui.theme.Sunrise100
 import com.aether.weather.ui.theme.Sunrise33
 import com.aether.weather.ui.theme.Sunrise67
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -52,15 +54,6 @@ fun AtmosphereBackdrop(
     val c3 by animateColorAsState(colors[3], tween(900), label = "sky3")
 
     val transition = rememberInfiniteTransition(label = "atm")
-    val drift by transition.animateFloat(
-        initialValue = -12f,
-        targetValue = 18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(28000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "drift"
-    )
     val floatY by transition.animateFloat(
         initialValue = 0f,
         targetValue = -10f,
@@ -88,6 +81,15 @@ fun AtmosphereBackdrop(
         ),
         label = "flash"
     )
+    val rayPulse by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "rays"
+    )
 
     Box(
         modifier = modifier
@@ -104,7 +106,6 @@ fun AtmosphereBackdrop(
                 drawRect(Color.Black.copy(alpha = 1f - dim))
             }
 
-            // Night overlays (moon + stars) layer under / with condition FX
             if (state.isNight || state.feel == WeatherFeel.Night) {
                 drawNightSky(
                     floatY = floatY,
@@ -113,22 +114,14 @@ fun AtmosphereBackdrop(
                         state.feel == WeatherFeel.Clear ||
                         state.feel == WeatherFeel.WarmPartly ||
                         state.feel == WeatherFeel.Fog,
-                    starAlpha = if (state.heavyClouds) 0.35f else 1f
+                    starAlpha = if (state.heavyClouds || state.cloudDensity > 0.55f) 0.35f else 1f
                 )
             }
 
             when (state.feel) {
                 WeatherFeel.Clear -> if (!state.isNight) {
-                    for (i in 0..2) {
-                        val y = size.height * (0.28f + i * 0.08f)
-                        drawLine(
-                            color = Color.White.copy(alpha = 0.55f - i * 0.1f),
-                            start = Offset(size.width * 0.08f + drift, y),
-                            end = Offset(size.width * 0.78f + drift, y - 8f),
-                            strokeWidth = 2.2f
-                        )
-                    }
                     val sunCenter = Offset(size.width * 0.78f, size.height * 0.22f + floatY)
+                    drawSoftSunRays(sunCenter, rayPulse, strength = 0.55f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -145,6 +138,7 @@ fun AtmosphereBackdrop(
                 }
                 WeatherFeel.WarmPartly -> if (!state.isNight) {
                     val sunCenter = Offset(size.width * 0.22f, size.height * 0.58f + floatY)
+                    drawSoftSunRays(sunCenter, rayPulse, strength = 0.42f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -166,31 +160,10 @@ fun AtmosphereBackdrop(
                         size = Size(size.width, size.height * 0.3f)
                     )
                 }
-                WeatherFeel.Cloudy, WeatherFeel.Rain, WeatherFeel.Snow, WeatherFeel.Storm -> {
-                    val cloudAlpha = if (state.heavyClouds) 0.62f else 0.55f
-                    val tint = when {
-                        state.isNight || state.heavyClouds -> Color(0xFF969FB4)
-                        else -> Color.White
-                    }
-                    drawCloud(
-                        Offset(size.width * 0.18f + drift, size.height * 0.30f),
-                        90f,
-                        tint.copy(alpha = cloudAlpha)
-                    )
-                    drawCloud(
-                        Offset(size.width * 0.72f - drift, size.height * 0.38f),
-                        110f,
-                        tint.copy(alpha = cloudAlpha - 0.08f)
-                    )
-                    drawCloud(
-                        Offset(size.width * 0.45f + drift * 0.5f, size.height * 0.48f),
-                        70f,
-                        tint.copy(alpha = cloudAlpha - 0.15f)
-                    )
-                }
                 WeatherFeel.Fog -> {
                     for (i in 0..2) {
                         val y = size.height * (0.62f - i * 0.12f)
+                        val driftFog = sin(rainPhase * 6.28f + i) * 18f
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 listOf(
@@ -199,14 +172,16 @@ fun AtmosphereBackdrop(
                                     Color.Transparent
                                 )
                             ),
-                            topLeft = Offset(-40f + drift, y),
+                            topLeft = Offset(-40f + driftFog, y),
                             size = Size(size.width + 80f, size.height * 0.12f)
                         )
                     }
                 }
-                WeatherFeel.Night -> {
-                    // Moon/stars already drawn above via isNight
-                }
+                WeatherFeel.Cloudy,
+                WeatherFeel.Rain,
+                WeatherFeel.Snow,
+                WeatherFeel.Storm,
+                WeatherFeel.Night -> Unit
             }
 
             if (state.feel == WeatherFeel.Storm) {
@@ -220,8 +195,55 @@ fun AtmosphereBackdrop(
             }
         }
 
-        // Wind-angled streaks + glass beads / snow flakes over sky (rainy-window inspired).
+        // Multi-layer drifting cumulus (under precip when wet).
+        DriftingCloudLayer(state = state, modifier = Modifier.fillMaxSize())
+
+        // Wind-angled streaks + glass beads / snow flakes over sky.
         PrecipParticleLayer(state = state, modifier = Modifier.fillMaxSize())
+    }
+}
+
+private fun DrawScope.drawSoftSunRays(
+    sunCenter: Offset,
+    pulse: Float,
+    strength: Float
+) {
+    val rayLen = size.minDimension * 0.85f
+    val count = 7
+    for (i in 0 until count) {
+        val angle = -0.55f + i * (1.1f / (count - 1))
+        val half = 0.045f + (i % 2) * 0.02f
+        val tip = sunCenter + Offset(
+            x = cos(angle) * rayLen,
+            y = sin(angle) * rayLen
+        )
+        val left = sunCenter + Offset(
+            x = cos(angle - half) * rayLen * 0.15f,
+            y = sin(angle - half) * rayLen * 0.15f
+        )
+        val right = sunCenter + Offset(
+            x = cos(angle + half) * rayLen * 0.15f,
+            y = sin(angle + half) * rayLen * 0.15f
+        )
+        val path = Path().apply {
+            moveTo(sunCenter.x, sunCenter.y)
+            lineTo(left.x, left.y)
+            lineTo(tip.x, tip.y)
+            lineTo(right.x, right.y)
+            close()
+        }
+        drawPath(
+            path = path,
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFFF2C8).copy(alpha = 0.22f * strength * pulse),
+                    Color(0xFFFFE0A0).copy(alpha = 0.08f * strength * pulse),
+                    Color.Transparent
+                ),
+                center = sunCenter,
+                radius = rayLen
+            )
+        )
     }
 }
 
@@ -242,17 +264,6 @@ private fun DrawScope.drawNightSky(
         val twinkle = (0.35f + 0.65f * ((sin((twinklePhase * 6.28f) + i) + 1f) / 2f)) * starAlpha
         drawCircle(Color.White.copy(alpha = twinkle), radius = 1.6f, center = Offset(x, y))
     }
-}
-
-private fun DrawScope.drawCloud(
-    center: Offset,
-    scale: Float,
-    color: Color
-) {
-    drawCircle(color, radius = scale * 0.45f, center = center)
-    drawCircle(color, radius = scale * 0.38f, center = center + Offset(-scale * 0.35f, 8f))
-    drawCircle(color, radius = scale * 0.42f, center = center + Offset(scale * 0.32f, 6f))
-    drawCircle(color, radius = scale * 0.28f, center = center + Offset(0f, -scale * 0.25f))
 }
 
 private fun paletteColors(palette: AtmospherePalette): List<Color> = when (palette) {

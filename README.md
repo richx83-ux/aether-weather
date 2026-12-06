@@ -22,6 +22,7 @@ Minimum requirements: Android Studio Ladybug+ (or equivalent with AGP 8.7), JDK 
 - **Settings** — location Auto / Fixed (place search), °C / °F (wind km/h ↔ mph), **Background** live preview (Clear / Cloudy / Rain / Snow / Storm × Day / Night). Preview is session-only; closing Settings returns to **condition-linked** atmosphere from the current / selected forecast day. No persistent mood override.
 - Offline last-good cache + banner; empty error + Try again.
 - Rain/snow particle atmospheres run on **Landing and 10-day Forecast**, driven by the focused day’s Open-Meteo condition + precip.
+- **Drifting clouds** — multi-layer cumulus (lit tops / shaded underbelly) with wind parallax and density from the condition; under rain/snow when wet. Clear / partly get soft sun rays + light cirrus; Settings → Background Cloudy preview uses the same look.
 
 ## Weather data
 
