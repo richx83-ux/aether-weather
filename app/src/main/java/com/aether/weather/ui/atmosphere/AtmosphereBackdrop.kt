@@ -45,7 +45,9 @@ import kotlin.math.sin
 @Composable
 fun AtmosphereBackdrop(
     state: AtmosphereState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Persisted setting: pulse device torch with storm lightning (default off). */
+    flashTorchWithLightning: Boolean = false
 ) {
     val colors = paletteColors(state.palette)
     val c0 by animateColorAsState(colors[0], tween(900), label = "sky0")
@@ -189,6 +191,12 @@ fun AtmosphereBackdrop(
         // Wind-angled streaks + glass beads / snow flakes over sky.
         PrecipParticleLayer(state = state, modifier = Modifier.fillMaxSize())
     }
+
+    StormTorchSync(
+        feel = state.feel,
+        flashPhase = flash,
+        enabled = flashTorchWithLightning
+    )
 }
 
 private fun DrawScope.drawSoftSunRays(

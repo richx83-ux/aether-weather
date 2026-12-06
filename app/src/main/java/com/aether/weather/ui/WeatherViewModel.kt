@@ -233,6 +233,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { settingsStore.setTempUnit(unit) }
     }
 
+    fun setFlashTorchWithLightning(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setFlashTorchWithLightning(enabled) }
+    }
+
     fun onPlaceQuery(query: String) {
         _state.update { it.copy(placeQuery = query) }
         searchJob?.cancel()

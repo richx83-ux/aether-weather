@@ -1,6 +1,7 @@
 package com.aether.weather.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -16,6 +17,7 @@ class SettingsStore(private val context: Context) {
     private val placeNameKey = stringPreferencesKey("fixed_place_name")
     private val latKey = doublePreferencesKey("fixed_lat")
     private val lonKey = doublePreferencesKey("fixed_lon")
+    private val flashTorchKey = booleanPreferencesKey("flash_torch_with_lightning")
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         UserSettings(
@@ -29,7 +31,8 @@ class SettingsStore(private val context: Context) {
             },
             fixedPlaceName = prefs[placeNameKey] ?: "London",
             fixedLatitude = prefs[latKey] ?: 51.5074,
-            fixedLongitude = prefs[lonKey] ?: -0.1278
+            fixedLongitude = prefs[lonKey] ?: -0.1278,
+            flashTorchWithLightning = prefs[flashTorchKey] ?: false
         )
     }
 
@@ -39,6 +42,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setTempUnit(unit: TempUnit) {
         context.dataStore.edit { it[tempUnitKey] = if (unit == TempUnit.Fahrenheit) "F" else "C" }
+    }
+
+    suspend fun setFlashTorchWithLightning(enabled: Boolean) {
+        context.dataStore.edit { it[flashTorchKey] = enabled }
     }
 
     suspend fun setFixedPlace(place: GeoPlace) {

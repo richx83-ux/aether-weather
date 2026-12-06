@@ -1,5 +1,9 @@
 package com.aether.weather.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,14 +30,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.aether.weather.data.GeoPlace
 import com.aether.weather.data.LocationMode
 import com.aether.weather.data.TempUnit
 import com.aether.weather.ui.AetherUiState
 import com.aether.weather.ui.AtmospherePreviewKind
+import com.aether.weather.ui.atmosphere.TorchController
 import com.aether.weather.ui.atmosphere.settledSnowDraw
 import com.aether.weather.ui.atmosphere.snowShelf
 import com.aether.weather.ui.theme.Ink
@@ -51,8 +58,21 @@ fun SettingsOverlay(
     onPlaceQuery: (String) -> Unit,
     onPickPlace: (GeoPlace) -> Unit,
     onAtmospherePreview: (AtmospherePreviewKind) -> Unit,
-    onAtmospherePreviewNight: (Boolean) -> Unit
+    onAtmospherePreviewNight: (Boolean) -> Unit,
+    onFlashTorchWithLightning: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    val hasFlash = remember(context) { TorchController.deviceHasFlash(context) }
+    val cameraGranted = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.CAMERA
+    ) == PackageManager.PERMISSION_GRANTED
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) onFlashTorchWithLightning(true)
+    }
+
     Box(Modifier.fillMaxSize()) {
         // Scrim is lighter so the live atmosphere preview stays visible behind the sheet.
         Box(
@@ -231,6 +251,28 @@ fun SettingsOverlay(
                 modifier = Modifier.padding(top = 8.dp)
             )
 
+            if (hasFlash) {
+                Spacer(Modifier.height(16.dp))
+                TorchToggleRow(
+                    checked = state.settings.flashTorchWithLightning,
+                    onCheckedChange = { wantOn ->
+                        if (!wantOn) {
+                            onFlashTorchWithLightning(false)
+                        } else if (cameraGranted) {
+                            onFlashTorchWithLightning(true)
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    }
+                )
+                Text(
+                    "Short torch pulses only during Storm lightning (live weather or Storm preview). Off by default.",
+                    color = InkMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
             Spacer(Modifier.height(22.dp))
             Text(
                 "Weather data by Open-Meteo.com (CC BY 4.0)",
@@ -238,6 +280,43 @@ fun SettingsOverlay(
                 fontSize = 12.sp
             )
             Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun TorchToggleRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x0F1A2233))
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "Flash torch with lightning",
+            color = Ink,
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (checked) Ink else Color(0x331A2233))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(
+                if (checked) "On" else "Off",
+                color = if (checked) Color.White else InkSoft,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp
+            )
         }
     }
 }

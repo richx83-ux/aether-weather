@@ -130,7 +130,9 @@ data class UserSettings(
     val tempUnit: TempUnit = TempUnit.Celsius,
     val fixedPlaceName: String = "London",
     val fixedLatitude: Double = 51.5074,
-    val fixedLongitude: Double = -0.1278
+    val fixedLongitude: Double = -0.1278,
+    /** When true, storm lightning pulses the device torch (default off). */
+    val flashTorchWithLightning: Boolean = false
 )
 
 sealed interface WeatherUiStatus {

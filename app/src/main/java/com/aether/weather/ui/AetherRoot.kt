@@ -37,7 +37,10 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
     ) {
         Box(Modifier.fillMaxSize()) {
             // Same particle sky for Landing + Forecast; Settings can preview overrides.
-            AtmosphereBackdrop(sky)
+            AtmosphereBackdrop(
+                state = sky,
+                flashTorchWithLightning = state.settings.flashTorchWithLightning
+            )
 
             SettlingSnowHost(
                 state = sky,
@@ -71,7 +74,8 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                     onPlaceQuery = viewModel::onPlaceQuery,
                     onPickPlace = viewModel::pickPlace,
                     onAtmospherePreview = viewModel::setAtmospherePreview,
-                    onAtmospherePreviewNight = viewModel::setAtmospherePreviewNight
+                    onAtmospherePreviewNight = viewModel::setAtmospherePreviewNight,
+                    onFlashTorchWithLightning = viewModel::setFlashTorchWithLightning
                 )
             }
 
