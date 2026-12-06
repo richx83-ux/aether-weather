@@ -160,26 +160,11 @@ fun AtmosphereBackdrop(
                         size = Size(size.width, size.height * 0.3f)
                     )
                 }
-                WeatherFeel.Fog -> {
-                    for (i in 0..2) {
-                        val y = size.height * (0.62f - i * 0.12f)
-                        val driftFog = sin(rainPhase * 6.28f + i) * 18f
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = if (state.isNight) 0.28f else 0.45f),
-                                    Color.Transparent
-                                )
-                            ),
-                            topLeft = Offset(-40f + driftFog, y),
-                            size = Size(size.width + 80f, size.height * 0.12f)
-                        )
-                    }
-                }
+                WeatherFeel.Fog,
                 WeatherFeel.Cloudy,
                 WeatherFeel.Rain,
                 WeatherFeel.Snow,
+                WeatherFeel.Blizzard,
                 WeatherFeel.Storm,
                 WeatherFeel.Night -> Unit
             }
@@ -197,6 +182,9 @@ fun AtmosphereBackdrop(
 
         // Multi-layer drifting cumulus (under precip when wet).
         DriftingCloudLayer(state = state, modifier = Modifier.fillMaxSize())
+
+        // Soft mist bands for fog codes (above light clouds, under precip).
+        FogMistLayer(state = state, modifier = Modifier.fillMaxSize())
 
         // Wind-angled streaks + glass beads / snow flakes over sky.
         PrecipParticleLayer(state = state, modifier = Modifier.fillMaxSize())

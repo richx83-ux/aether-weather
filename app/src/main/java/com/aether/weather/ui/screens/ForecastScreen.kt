@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
+import com.aether.weather.ui.atmosphere.settledSnowDraw
+import com.aether.weather.ui.atmosphere.snowShelf
 import com.aether.weather.ui.components.EmptyErrorBlock
 import com.aether.weather.ui.components.GlassPanel
 import com.aether.weather.ui.components.HourRowItem
@@ -55,6 +58,7 @@ import com.aether.weather.util.formatTemp
 import com.aether.weather.util.formatUpdated
 import com.aether.weather.util.formatWind
 import com.aether.weather.util.tempSuffix
+import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -237,9 +241,12 @@ fun ForecastScreen(
         Spacer(Modifier.height(10.dp))
 
         val selectedLabel = days.getOrNull(pagerState.currentPage)
+        val dayHeaderShelfId = remember { "forecast-day-header-${UUID.randomUUID()}" }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .snowShelf(dayHeaderShelfId)
+                .settledSnowDraw(dayHeaderShelfId)
                 .clip(RoundedCornerShape(14.dp))
                 .background(colors.glass)
                 .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))

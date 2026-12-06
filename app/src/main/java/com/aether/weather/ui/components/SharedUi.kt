@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,11 +34,14 @@ import com.aether.weather.data.HourForecast
 import com.aether.weather.data.TempUnit
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
+import com.aether.weather.ui.atmosphere.settledSnowDraw
+import com.aether.weather.ui.atmosphere.snowShelf
 import com.aether.weather.ui.theme.Glass
 import com.aether.weather.ui.theme.GlassBorder
 import com.aether.weather.ui.theme.Ink
 import com.aether.weather.util.formatPrecip
 import com.aether.weather.util.formatTemp
+import java.util.UUID
 
 data class InkColors(
     val primary: Color,
@@ -77,8 +81,11 @@ fun GlassPanel(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val shelfId = remember { "glass-${UUID.randomUUID()}" }
     Box(
         modifier = modifier
+            .snowShelf(shelfId)
+            .settledSnowDraw(shelfId)
             .clip(RoundedCornerShape(20.dp))
             .background(colors.glass)
             .border(1.dp, colors.glassBorder, RoundedCornerShape(20.dp))
@@ -109,9 +116,12 @@ fun StatusBanner(status: WeatherUiStatus, colors: InkColors) {
         is WeatherUiStatus.OfflineCache -> status.message
         else -> return
     }
+    val shelfId = remember { "banner-${UUID.randomUUID()}" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .snowShelf(shelfId)
+            .settledSnowDraw(shelfId)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.glass)
             .border(1.dp, colors.glassBorder, RoundedCornerShape(12.dp))

@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,9 +34,12 @@ import com.aether.weather.data.LocationMode
 import com.aether.weather.data.TempUnit
 import com.aether.weather.ui.AetherUiState
 import com.aether.weather.ui.AtmospherePreviewKind
+import com.aether.weather.ui.atmosphere.settledSnowDraw
+import com.aether.weather.ui.atmosphere.snowShelf
 import com.aether.weather.ui.theme.Ink
 import com.aether.weather.ui.theme.InkMuted
 import com.aether.weather.ui.theme.InkSoft
+import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,10 +61,13 @@ fun SettingsOverlay(
                 .background(Color(0x280E1420))
                 .clickable(onClick = onDismiss)
         )
+        val sheetShelfId = remember { "settings-sheet-${UUID.randomUUID()}" }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .snowShelf(sheetShelfId)
+                .settledSnowDraw(sheetShelfId)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(Color(0xCCFFFFFF))
                 .padding(horizontal = 22.dp, vertical = 12.dp)
@@ -189,11 +196,17 @@ fun SettingsOverlay(
                 PreviewChip("Cloudy", state.atmospherePreviewKind == AtmospherePreviewKind.Cloudy) {
                     onAtmospherePreview(AtmospherePreviewKind.Cloudy)
                 }
+                PreviewChip("Fog", state.atmospherePreviewKind == AtmospherePreviewKind.Fog) {
+                    onAtmospherePreview(AtmospherePreviewKind.Fog)
+                }
                 PreviewChip("Rain", state.atmospherePreviewKind == AtmospherePreviewKind.Rain) {
                     onAtmospherePreview(AtmospherePreviewKind.Rain)
                 }
                 PreviewChip("Snow", state.atmospherePreviewKind == AtmospherePreviewKind.Snow) {
                     onAtmospherePreview(AtmospherePreviewKind.Snow)
+                }
+                PreviewChip("Blizzard", state.atmospherePreviewKind == AtmospherePreviewKind.Blizzard) {
+                    onAtmospherePreview(AtmospherePreviewKind.Blizzard)
                 }
                 PreviewChip("Storm", state.atmospherePreviewKind == AtmospherePreviewKind.Storm) {
                     onAtmospherePreview(AtmospherePreviewKind.Storm)

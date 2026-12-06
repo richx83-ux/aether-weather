@@ -86,7 +86,10 @@ fun PrecipParticleLayer(
 
 private fun DrawScope.drawMist(state: AtmosphereState) {
     if (state.precipMode == PrecipMode.Snow) return
-    val alpha = 0.06f + state.precipIntensity * 0.10f
+    val alpha = when (state.precipMode) {
+        PrecipMode.Blizzard -> 0.10f + state.precipIntensity * 0.14f
+        else -> 0.06f + state.precipIntensity * 0.10f
+    }
     drawRect(
         brush = Brush.verticalGradient(
             listOf(
@@ -158,6 +161,7 @@ private class PrecipSimulator {
         val wantStreaks = when (mode) {
             PrecipMode.Storm -> (70 + intensity * 70).toInt()
             PrecipMode.Rain, PrecipMode.Mixed -> (40 + intensity * 55).toInt()
+            PrecipMode.Blizzard -> (40 + intensity * 50).toInt()
             PrecipMode.Snow -> (18 + intensity * 22).toInt()
             PrecipMode.None -> 0
         }
@@ -168,10 +172,11 @@ private class PrecipSimulator {
             else -> 0
         }.coerceAtMost(80)
         val wantFlakes = when (mode) {
+            PrecipMode.Blizzard -> (70 + intensity * 50).toInt()
             PrecipMode.Snow -> (45 + intensity * 55).toInt()
             PrecipMode.Mixed -> (20 + intensity * 28).toInt()
             else -> 0
-        }.coerceAtMost(110)
+        }.coerceAtMost(130)
 
         while (streaks.size < wantStreaks) streaks += spawnStreak(w, h, randomY = true)
         while (streaks.size > wantStreaks) streaks.removeAt(streaks.lastIndex)
@@ -180,15 +185,15 @@ private class PrecipSimulator {
         while (flakes.size < wantFlakes) flakes += spawnFlake(w, h, randomY = true)
         while (flakes.size > wantFlakes) flakes.removeAt(flakes.lastIndex)
 
-        val windPx = wind * 140f
-        val angle = (0.14f + wind * 0.38f) // radians-ish slope dx/dy
-        val streakFall = (900f + intensity * 700f)
+        val windMul = if (mode == PrecipMode.Blizzard) 1.85f else 1f
+        val windPx = wind * 140f * windMul
+        val angle = (0.14f + wind * 0.38f) * (if (mode == PrecipMode.Blizzard) 1.45f else 1f)
 
-        // Far streaks
+        // Far streaks (rain / storm / wind-driven blizzard snow needles)
         for (s in streaks) {
-            s.y += s.speed * dt
+            s.y += s.speed * dt * (if (mode == PrecipMode.Blizzard) 0.55f else 1f)
             s.x += s.speed * angle * dt + windPx * 0.15f * dt
-            if (s.y > h + s.len) {
+            if (s.y > h + s.len || s.x > w + 80f) {
                 recycleStreak(s, w)
             }
         }
@@ -226,11 +231,13 @@ private class PrecipSimulator {
             coalesceBeads()
         }
 
-        // Snow flakes
+        // Snow flakes (blizzard: faster fall + strong horizontal drive)
+        val flakeWind = if (mode == PrecipMode.Blizzard) windPx * 0.55f else windPx * 0.22f
+        val flakeFall = if (mode == PrecipMode.Blizzard) 1.7f else 1f
         for (f in flakes) {
             f.phase += dt
-            f.y += f.speed * dt
-            f.x += (f.drift + windPx * 0.22f + sin(f.phase * f.wobble) * 22f) * dt
+            f.y += f.speed * dt * flakeFall
+            f.x += (f.drift + flakeWind + sin(f.phase * f.wobble) * 22f) * dt
             if (f.y > h + f.r * 2f || f.x < -30f || f.x > w + 30f) {
                 recycleFlake(f, w)
             }

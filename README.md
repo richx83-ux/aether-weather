@@ -19,9 +19,12 @@ Minimum requirements: Android Studio Ladybug+ (or equivalent with AGP 8.7), JDK 
 
 - **Landing** — animated atmosphere for the current condition, temp / symbol / condition, Feels · Wind · H/L · Rain, Updated + icon refresh, next 12 hours, CTA to 10-day. Day header chevrons + swipe between Now and each forecast day.
 - **Forecast** — next 10 days in a 2×5 grid; tap or swipe for hour-by-hour + day metrics; sky shifts to that day’s feel.
-- **Settings** — location Auto / Fixed (place search), °C / °F (wind km/h ↔ mph), **Background** live preview (Clear / Cloudy / Rain / Snow / Storm × Day / Night). Preview is session-only; closing Settings returns to **condition-linked** atmosphere from the current / selected forecast day. No persistent mood override.
+- **Settings** — location Auto / Fixed (place search), °C / °F (wind km/h ↔ mph), **Background** live preview (Clear / Cloudy / Fog / Rain / Snow / Blizzard / Storm × Day / Night). Preview is session-only; closing Settings returns to **condition-linked** atmosphere from the current / selected forecast day. No persistent mood override.
 - Offline last-good cache + banner; empty error + Try again.
-- Rain/snow particle atmospheres run on **Landing and 10-day Forecast**, driven by the focused day’s Open-Meteo condition + precip.
+- Rain/snow/blizzard particle atmospheres run on **Landing and 10-day Forecast**, driven by the focused day’s Open-Meteo condition + precip.
+- **Fog** — soft drifting mist layers for fog codes (45 / 48).
+- **Blizzard** — denser wind-driven snow for heavy snow codes (75 / 86) or snow with wind ≥ 40 km/h.
+- **Settling snow** — flakes accumulate on glass cards / headers; **shake the device** to clear (accelerometer).
 - **Drifting clouds** — multi-layer cumulus (lit tops / shaded underbelly) with wind parallax and density from the condition; under rain/snow when wet. Clear / partly get soft sun rays + light cirrus; Settings → Background Cloudy preview uses the same look.
 
 ## Weather data

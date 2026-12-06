@@ -2,6 +2,9 @@ package com.aether.weather.data
 
 object WeatherMapping {
 
+    private val snowCodes = listOf(71, 73, 75, 77, 85, 86)
+    private val heavySnowCodes = listOf(75, 86)
+
     fun iconFor(code: Int, isDay: Boolean): WeatherIcon = when (code) {
         0 -> if (isDay) WeatherIcon.Sun else WeatherIcon.Moon
         1, 2 -> if (isDay) WeatherIcon.Partly else WeatherIcon.Cloud
@@ -13,37 +16,48 @@ object WeatherMapping {
         else -> if (isDay) WeatherIcon.Cloud else WeatherIcon.Moon
     }
 
-    fun conditionLabel(code: Int, isDay: Boolean): String = when (code) {
-        0 -> if (isDay) "Clear" else "Clear night"
-        1, 2 -> "Partly cloudy"
-        3 -> "Cloudy"
-        45, 48 -> "Fog"
-        51, 53, 55, 56, 57 -> "Drizzle"
-        61, 63, 65, 66, 67, 80, 81, 82 -> "Rain"
-        71, 73, 75, 77, 85, 86 -> "Snow"
-        95, 96, 99 -> "Storms"
+    fun conditionLabel(code: Int, isDay: Boolean, windKmh: Double = 0.0): String = when {
+        isBlizzard(code, windKmh) -> "Blizzard"
+        code == 0 -> if (isDay) "Clear" else "Clear night"
+        code in listOf(1, 2) -> "Partly cloudy"
+        code == 3 -> "Cloudy"
+        code in listOf(45, 48) -> "Fog"
+        code in listOf(51, 53, 55, 56, 57) -> "Drizzle"
+        code in listOf(61, 63, 65, 66, 67, 80, 81, 82) -> "Rain"
+        code in snowCodes -> "Snow"
+        code in listOf(95, 96, 99) -> "Storms"
         else -> "Cloudy"
     }
 
-    /** Daytime condition feel (ignores clock). */
-    fun daytimeFeel(code: Int): WeatherFeel = when (code) {
+    /** Daytime condition feel (ignores clock). Optional wind upgrades heavy snow → blizzard. */
+    fun daytimeFeel(code: Int, windKmh: Double = 0.0): WeatherFeel = when (code) {
         0 -> WeatherFeel.Clear
         1, 2 -> WeatherFeel.WarmPartly
         3 -> WeatherFeel.Cloudy
         45, 48 -> WeatherFeel.Fog
-        71, 73, 75, 77, 85, 86 -> WeatherFeel.Snow
+        71, 73, 75, 77, 85, 86 ->
+            if (isBlizzard(code, windKmh)) WeatherFeel.Blizzard else WeatherFeel.Snow
         95, 96, 99 -> WeatherFeel.Storm
         51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> WeatherFeel.Rain
         else -> WeatherFeel.Cloudy
     }
 
     /**
+     * Severe snow / blizzard: heavy snow codes (75, 86) or any snow with strong wind (≥40 km/h).
+     */
+    fun isBlizzard(code: Int, windKmh: Double): Boolean {
+        if (code !in snowCodes) return false
+        if (code in heavySnowCodes) return true
+        return windKmh >= 40.0
+    }
+
+    /**
      * Atmosphere from Open-Meteo weather code + local day/night.
      * Night uses Stratosphere + moon/stars, while keeping rain/snow/storm/fog overlays.
      */
-    fun atmosphereFor(code: Int, isDay: Boolean): AtmosphereState {
-        val feel = daytimeFeel(code)
-        return if (isDay) atmosphereForFeel(feel) else nightAtmosphere(code, feel)
+    fun atmosphereFor(code: Int, isDay: Boolean, windKmh: Double = 0.0): AtmosphereState {
+        val feel = daytimeFeel(code, windKmh)
+        return if (isDay) atmosphereForFeel(feel) else nightAtmosphere(code, feel, windKmh)
     }
 
     fun atmosphereForFeel(feel: WeatherFeel): AtmosphereState = when (feel) {
@@ -117,6 +131,20 @@ object WeatherMapping {
             cloudDensity = 0.88f,
             windStrength = 0.28f
         )
+        WeatherFeel.Blizzard -> AtmosphereState(
+            palette = AtmospherePalette.Stratosphere,
+            feel = feel,
+            icon = WeatherIcon.Snow,
+            lightInk = true,
+            dimSky = true,
+            heavyClouds = true,
+            warmSun = false,
+            isNight = false,
+            chipLabel = "Stratosphere · Blizzard",
+            supportLine = "Wind-driven snow and a white roar — lean into the gust.",
+            cloudDensity = 0.96f,
+            windStrength = 0.92f
+        )
         WeatherFeel.Storm -> AtmosphereState(
             palette = AtmospherePalette.Stratosphere,
             feel = feel,
@@ -161,7 +189,11 @@ object WeatherMapping {
         )
     }
 
-    private fun nightAtmosphere(code: Int, dayFeel: WeatherFeel): AtmosphereState {
+    private fun nightAtmosphere(
+        code: Int,
+        dayFeel: WeatherFeel,
+        windKmh: Double
+    ): AtmosphereState {
         val clearNight = dayFeel == WeatherFeel.Clear || dayFeel == WeatherFeel.WarmPartly
         if (clearNight) {
             return atmosphereForFeel(WeatherFeel.Night).copy(
@@ -176,10 +208,11 @@ object WeatherMapping {
             warmSun = false,
             isNight = true,
             icon = iconFor(code, isDay = false),
-            chipLabel = "Stratosphere · ${conditionLabel(code, isDay = false)}",
+            chipLabel = "Stratosphere · ${conditionLabel(code, isDay = false, windKmh)}",
             supportLine = when (dayFeel) {
                 WeatherFeel.Rain -> "Night rain on dark air — the streets take the light."
                 WeatherFeel.Snow -> "Quiet flakes under a deep sky — the city hush thickens."
+                WeatherFeel.Blizzard -> "Night blizzard — white sheets erase the street."
                 WeatherFeel.Storm -> "Dark stacks and sudden light — keep the windows shut."
                 WeatherFeel.Fog -> "Mist over a violet night — edges dissolve."
                 WeatherFeel.Cloudy -> "Cloud piles under a dark vault — cool shade holds."
@@ -194,14 +227,15 @@ object WeatherMapping {
      */
     fun atmosphereForDay(day: DayForecast, isToday: Boolean, isDayNow: Boolean): AtmosphereState {
         val isDay = if (isToday) isDayNow else true
-        return atmosphereFor(day.weatherCode, isDay)
+        return atmosphereFor(day.weatherCode, isDay, day.windMaxKmh)
     }
 
-    fun precipModeFor(code: Int, feel: WeatherFeel): PrecipMode = when {
+    fun precipModeFor(code: Int, feel: WeatherFeel, windKmh: Double = 0.0): PrecipMode = when {
         feel == WeatherFeel.Storm || code in listOf(95, 96, 99) -> PrecipMode.Storm
+        feel == WeatherFeel.Blizzard || isBlizzard(code, windKmh) -> PrecipMode.Blizzard
         // Freezing rain / sleet-ish → lighter mix
         code in listOf(66, 67) -> PrecipMode.Mixed
-        feel == WeatherFeel.Snow || code in listOf(71, 73, 75, 77, 85, 86) -> PrecipMode.Snow
+        feel == WeatherFeel.Snow || code in snowCodes -> PrecipMode.Snow
         feel == WeatherFeel.Rain || code in listOf(51, 53, 55, 56, 57, 61, 63, 65, 80, 81, 82) ->
             PrecipMode.Rain
         else -> PrecipMode.None
@@ -210,6 +244,7 @@ object WeatherMapping {
     /** Cover density for drifting cloud field from WMO code + feel. */
     fun cloudDensityFor(weatherCode: Int, feel: WeatherFeel, heavyClouds: Boolean): Float = when {
         feel == WeatherFeel.Storm || weatherCode in listOf(95, 96, 99) -> 1f
+        feel == WeatherFeel.Blizzard -> 0.96f
         heavyClouds || feel == WeatherFeel.Rain || feel == WeatherFeel.Snow -> 0.88f
         feel == WeatherFeel.Cloudy || weatherCode == 3 -> 0.74f
         feel == WeatherFeel.WarmPartly || weatherCode in listOf(1, 2) -> 0.46f
@@ -231,12 +266,12 @@ object WeatherMapping {
     ): AtmosphereState {
         val wind = (windKmh / 45.0).toFloat().coerceIn(0.08f, 1f)
         val density = cloudDensityFor(weatherCode, state.feel, state.heavyClouds)
-        val mode = precipModeFor(weatherCode, state.feel)
+        val mode = precipModeFor(weatherCode, state.feel, windKmh)
         if (mode == PrecipMode.None) {
             return state.copy(
                 precipMode = PrecipMode.None,
                 precipIntensity = 0f,
-                windStrength = wind,
+                windStrength = wind.coerceAtLeast(if (state.feel == WeatherFeel.Fog) 0.1f else wind),
                 cloudDensity = density
             )
         }
@@ -246,14 +281,19 @@ object WeatherMapping {
         // Keep particles visible on forecast days even when mm is low but code is wet.
         intensity = when (mode) {
             PrecipMode.Storm -> intensity.coerceAtLeast(0.75f)
+            PrecipMode.Blizzard -> intensity.coerceAtLeast(0.88f)
             PrecipMode.Rain, PrecipMode.Snow -> intensity.coerceAtLeast(0.42f)
             PrecipMode.Mixed -> intensity.coerceAtLeast(0.38f)
             PrecipMode.None -> 0f
         }
+        val windOut = when (mode) {
+            PrecipMode.Blizzard -> wind.coerceAtLeast(0.72f)
+            else -> wind
+        }
         return state.copy(
             precipMode = mode,
             precipIntensity = intensity,
-            windStrength = wind,
+            windStrength = windOut,
             cloudDensity = density
         )
     }
@@ -266,14 +306,21 @@ object WeatherMapping {
             WeatherFeel.Fog -> 45
             WeatherFeel.Rain -> 63
             WeatherFeel.Snow -> 73
+            WeatherFeel.Blizzard -> 75
             WeatherFeel.Storm -> 95
         }
-        val base = atmosphereFor(code, isDay = !isNight)
+        val base = atmosphereFor(
+            code = code,
+            isDay = !isNight,
+            windKmh = if (feel == WeatherFeel.Blizzard) 55.0 else 0.0
+        )
         val (pop, mm, wind) = when (feel) {
             WeatherFeel.Rain -> Triple(85, 5.0, 22.0)
             WeatherFeel.Snow -> Triple(80, 4.0, 14.0)
+            WeatherFeel.Blizzard -> Triple(95, 10.0, 55.0)
             WeatherFeel.Storm -> Triple(95, 12.0, 38.0)
             WeatherFeel.Cloudy -> Triple(35, 0.4, 16.0)
+            WeatherFeel.Fog -> Triple(10, 0.0, 6.0)
             else -> Triple(5, 0.0, 10.0)
         }
         return withPrecip(base, code, pop, mm, wind)

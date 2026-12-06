@@ -16,6 +16,7 @@ enum class WeatherFeel {
     Cloudy,
     Rain,
     Snow,
+    Blizzard,
     Storm,
     Fog,
     Night
@@ -29,6 +30,7 @@ enum class PrecipMode {
     None,
     Rain,
     Snow,
+    Blizzard,
     Mixed,
     Storm
 }

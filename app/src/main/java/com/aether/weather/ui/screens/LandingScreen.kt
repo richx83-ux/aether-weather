@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -43,6 +44,8 @@ import com.aether.weather.data.WeatherBundle
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
+import com.aether.weather.ui.atmosphere.settledSnowDraw
+import com.aether.weather.ui.atmosphere.snowShelf
 import com.aether.weather.ui.components.CtaButton
 import com.aether.weather.ui.components.EmptyErrorBlock
 import com.aether.weather.ui.components.GlassPanel
@@ -57,6 +60,7 @@ import com.aether.weather.util.formatPrecip
 import com.aether.weather.util.formatTemp
 import com.aether.weather.util.formatUpdated
 import com.aether.weather.util.formatWind
+import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -189,9 +193,12 @@ private fun DayNavHeader(
         weather.days.getOrNull(page - 1)?.weekdayLong ?: ""
     }
 
+    val shelfId = remember { "day-nav-${UUID.randomUUID()}" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .snowShelf(shelfId)
+            .settledSnowDraw(shelfId)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.glass)
             .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))

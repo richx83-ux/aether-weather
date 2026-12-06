@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 enum class AetherScreen { Landing, Forecast }
 
 /** Settings Background browser — session-only; live weather remains the default. */
-enum class AtmospherePreviewKind { Live, Clear, Cloudy, Rain, Snow, Storm }
+enum class AtmospherePreviewKind { Live, Clear, Cloudy, Fog, Rain, Snow, Blizzard, Storm }
 
 /**
  * Day browse focus:
@@ -66,10 +66,14 @@ data class AetherUiState(
                 WeatherMapping.previewAtmosphere(WeatherFeel.Clear, atmospherePreviewNight)
             AtmospherePreviewKind.Cloudy ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Cloudy, atmospherePreviewNight)
+            AtmospherePreviewKind.Fog ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Fog, atmospherePreviewNight)
             AtmospherePreviewKind.Rain ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Rain, atmospherePreviewNight)
             AtmospherePreviewKind.Snow ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Snow, atmospherePreviewNight)
+            AtmospherePreviewKind.Blizzard ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Blizzard, atmospherePreviewNight)
             AtmospherePreviewKind.Storm ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Storm, atmospherePreviewNight)
         }
@@ -269,7 +273,11 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             return WeatherMapping.atmosphereForFeel(com.aether.weather.data.WeatherFeel.Clear)
         }
         val base = if (focusedDayIndex == null) {
-            WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
+            WeatherMapping.atmosphereFor(
+                weather.current.weatherCode,
+                weather.current.isDay,
+                weather.current.windKmh
+            )
         } else {
             weather.days.getOrNull(focusedDayIndex)?.let { day ->
                 WeatherMapping.atmosphereForDay(
@@ -277,7 +285,11 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                     isToday = focusedDayIndex == 0,
                     isDayNow = weather.current.isDay
                 )
-            } ?: WeatherMapping.atmosphereFor(weather.current.weatherCode, weather.current.isDay)
+            } ?: WeatherMapping.atmosphereFor(
+                weather.current.weatherCode,
+                weather.current.isDay,
+                weather.current.windKmh
+            )
         }
         return if (focusedDayIndex == null) {
             val today = weather.days.firstOrNull()
