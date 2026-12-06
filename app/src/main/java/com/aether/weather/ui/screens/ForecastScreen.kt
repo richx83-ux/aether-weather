@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -121,23 +122,47 @@ fun ForecastScreen(
         // Bumps even when the same day is already selected so hour list / detail re-focus.
         var dayFocusEpoch by remember { mutableIntStateOf(0) }
         var dayFocusIndex by remember { mutableIntStateOf(state.selectedDayIndex) }
+        // When true, pager settledPage may sync into ViewModel (user swipe).
+        // When false, ignore settledPage — otherwise it snaps selection back to page 0
+        // before animateScrollToPage finishes (made non-NOW taps look dead).
+        val allowPagerToSelectionSync = remember { mutableStateOf(true) }
 
         LaunchedEffect(state.selectedDayIndex, days.size) {
             val target = state.selectedDayIndex.coerceIn(0, (days.size - 1).coerceAtLeast(0))
             if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
-                pagerState.scrollToPage(target)
+                Log.d(NAV_TAG, "sync pager → selected=$target")
+                allowPagerToSelectionSync.value = false
+                try {
+                    pagerState.scrollToPage(target)
+                } finally {
+                    allowPagerToSelectionSync.value = true
+                }
             }
         }
         LaunchedEffect(pagerState) {
             snapshotFlow { pagerState.settledPage }
                 .distinctUntilChanged()
-                .collect { onSelectDay(it) }
+                .collect { page ->
+                    if (!allowPagerToSelectionSync.value) {
+                        Log.d(NAV_TAG, "skip settled→select page=$page (programmatic)")
+                        return@collect
+                    }
+                    Log.d(NAV_TAG, "pager settled → selectDay($page)")
+                    onSelectDay(page)
+                }
         }
 
         fun goTo(page: Int) {
             val target = page.coerceIn(0, (days.size - 1).coerceAtLeast(0))
-            scope.launch { pagerState.animateScrollToPage(target) }
+            allowPagerToSelectionSync.value = false
             onSelectDay(target)
+            scope.launch {
+                try {
+                    pagerState.animateScrollToPage(target)
+                } finally {
+                    allowPagerToSelectionSync.value = true
+                }
+            }
         }
 
         /**
@@ -149,21 +174,31 @@ fun ForecastScreen(
             Log.d(
                 NAV_TAG,
                 "focusDay source=$source target=$target selected=${state.selectedDayIndex} " +
-                    "pager=${pagerState.currentPage} epoch=$dayFocusEpoch"
+                    "pager=${pagerState.currentPage}/${pagerState.settledPage} epoch=$dayFocusEpoch"
             )
             dayFocusIndex = target
             dayFocusEpoch += 1
+            allowPagerToSelectionSync.value = false
             onSelectDay(target)
             scope.launch {
-                if (pagerState.currentPage != target) {
-                    pagerState.animateScrollToPage(target)
-                }
-                // Let layout settle so maxValue reflects the day panel below the grid.
-                kotlinx.coroutines.yield()
-                val destination = rootScroll.maxValue
-                Log.d(NAV_TAG, "scrollToDetail max=$destination value=${rootScroll.value}")
-                if (destination > 0) {
-                    rootScroll.animateScrollTo(destination, animationSpec = tween(280))
+                try {
+                    if (pagerState.currentPage != target) {
+                        pagerState.animateScrollToPage(target)
+                    }
+                    // Let layout settle so maxValue reflects the day panel below the grid.
+                    kotlinx.coroutines.yield()
+                    val destination = rootScroll.maxValue
+                    Log.d(NAV_TAG, "scrollToDetail max=$destination value=${rootScroll.value}")
+                    if (destination > 0) {
+                        rootScroll.animateScrollTo(destination, animationSpec = tween(280))
+                    }
+                } finally {
+                    allowPagerToSelectionSync.value = true
+                    Log.d(
+                        NAV_TAG,
+                        "focusDay done target=$target pager=${pagerState.currentPage}/" +
+                            "${pagerState.settledPage}"
+                    )
                 }
             }
         }
@@ -249,19 +284,28 @@ fun ForecastScreen(
                                                 )
                                                 .combinedClickable(
                                                     onClick = {
-                                                        Log.d(NAV_TAG, "grid click index=$index now=$isToday")
+                                                        Log.d(
+                                                            NAV_TAG,
+                                                            "grid click index=$index now=$isToday " +
+                                                                "selected=$selected"
+                                                        )
                                                         if (isToday) onTodayToNow()
                                                         else focusDay(index, "grid-click")
                                                     },
                                                     onDoubleClick = {
-                                                        Log.d(NAV_TAG, "grid double index=$index now=$isToday")
+                                                        Log.d(
+                                                            NAV_TAG,
+                                                            "grid double index=$index now=$isToday " +
+                                                                "selected=$selected"
+                                                        )
                                                         if (isToday) onTodayToNow()
                                                         else focusDay(index, "grid-double")
                                                     }
                                                 )
-                                                .padding(vertical = 7.dp, horizontal = 2.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        ) {
+                                                .padding(vertical = 7.dp, horizontal = 2.dp)
+                                                .fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
                                             Text(
                                                 if (isToday) "NOW" else day.weekdayShort.uppercase(),
                                                 color = colors.muted,
