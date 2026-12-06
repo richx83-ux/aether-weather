@@ -32,7 +32,7 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
     val snowShelves = rememberSnowShelfRegistry()
     val settlingSnow = rememberSettlingSnowController()
 
-    // System back from 10-day → landing Now (grid cells no longer home).
+    // System back from 10-day → landing Now (alongside top-left Now control).
     BackHandler(enabled = state.screen == AetherScreen.Forecast && !state.settingsOpen) {
         viewModel.returnToNow()
     }
@@ -67,9 +67,11 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                 )
                 AetherScreen.Forecast -> ForecastScreen(
                     state = state,
+                    onBack = viewModel::returnToNow,
                     onRefresh = { viewModel.refresh(force = true) },
                     onSettings = viewModel::openSettings,
-                    onSelectDay = viewModel::selectDay
+                    onSelectDay = viewModel::selectDay,
+                    onTodayToNow = viewModel::returnToNow
                 )
             }
 
