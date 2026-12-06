@@ -34,8 +34,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +49,6 @@ import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
 import com.aether.weather.ui.atmosphere.settledSnowDraw
 import com.aether.weather.ui.atmosphere.snowShelf
-import com.aether.weather.ui.components.CtaButton
 import com.aether.weather.ui.components.EmptyErrorBlock
 import com.aether.weather.ui.components.GlassPanel
 import com.aether.weather.ui.components.HourRowItem
@@ -146,7 +148,8 @@ fun LandingScreen(
             weather = weather,
             colors = colors,
             onPrev = { goTo(pagerState.currentPage - 1) },
-            onNext = { goTo(pagerState.currentPage + 1) }
+            onNext = { goTo(pagerState.currentPage + 1) },
+            onOpenForecast = onOpenForecast
         )
 
         Spacer(Modifier.height(8.dp))
@@ -164,8 +167,7 @@ fun LandingScreen(
             LandingDayPage(
                 weather = weather,
                 focusedDayIndex = focusedDay,
-                state = state,
-                onOpenForecast = onOpenForecast
+                state = state
             )
         }
     }
@@ -177,7 +179,8 @@ private fun DayNavHeader(
     weather: WeatherBundle,
     colors: InkColors,
     onPrev: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    onOpenForecast: () -> Unit
 ) {
     val page = pagerState.currentPage
     val canPrev = page > 0
@@ -213,7 +216,11 @@ private fun DayNavHeader(
             onClick = onPrev
         )
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onOpenForecast)
+                .padding(vertical = 4.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -223,7 +230,16 @@ private fun DayNavHeader(
                 fontSize = 17.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                // Subtle tappable cue — underline, not a chip.
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier.semantics {
+                    contentDescription = if (page == 0) {
+                        "Now, open 10-day forecast"
+                    } else {
+                        "$label, open 10-day forecast"
+                    }
+                }
             )
             Text(
                 subtitle,
@@ -272,8 +288,7 @@ private fun NavChevron(
 private fun LandingDayPage(
     weather: WeatherBundle,
     focusedDayIndex: Int?,
-    state: AetherUiState,
-    onOpenForecast: () -> Unit
+    state: AetherUiState
 ) {
     val colors = inkColors(state.atmosphere.lightInk)
     val unit = state.settings.tempUnit
@@ -378,8 +393,6 @@ private fun LandingDayPage(
 
             Spacer(Modifier.height(8.dp))
             Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
-            Spacer(Modifier.height(12.dp))
-            CtaButton("10-day forecast", colors, onOpenForecast)
         }
 
         GlassPanel(colors, Modifier.weight(1f).fillMaxWidth()) {
