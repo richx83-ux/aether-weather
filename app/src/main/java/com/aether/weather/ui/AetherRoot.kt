@@ -1,5 +1,6 @@
 package com.aether.weather.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,14 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
     val snowShelves = rememberSnowShelfRegistry()
     val settlingSnow = rememberSettlingSnowController()
 
+    // System back from 10-day → landing Now (grid cells no longer home).
+    BackHandler(enabled = state.screen == AetherScreen.Forecast && !state.settingsOpen) {
+        viewModel.returnToNow()
+    }
+    BackHandler(enabled = state.settingsOpen) {
+        viewModel.closeSettings()
+    }
+
     CompositionLocalProvider(
         LocalSnowShelfRegistry provides snowShelves,
         LocalSettlingSnow provides settlingSnow
@@ -60,8 +69,7 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                     state = state,
                     onRefresh = { viewModel.refresh(force = true) },
                     onSettings = viewModel::openSettings,
-                    onSelectDay = viewModel::selectDay,
-                    onTodayToNow = viewModel::returnToNow
+                    onSelectDay = viewModel::selectDay
                 )
             }
 

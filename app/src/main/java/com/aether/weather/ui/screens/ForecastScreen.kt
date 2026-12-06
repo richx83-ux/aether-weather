@@ -80,9 +80,7 @@ fun ForecastScreen(
     state: AetherUiState,
     onRefresh: () -> Unit,
     onSettings: () -> Unit,
-    onSelectDay: (Int) -> Unit,
-    /** NOW grid cell only → landing Now. */
-    onTodayToNow: () -> Unit
+    onSelectDay: (Int) -> Unit
 ) {
     val colors = inkColors(state.atmosphere.lightInk)
     val weather = state.weather
@@ -200,7 +198,7 @@ fun ForecastScreen(
                 GlassPanel(colors, Modifier.fillMaxWidth()) {
                     Column {
                         Text(
-                            "NEXT 10 DAYS · TAP NOW CELL TO GO HOME",
+                            "NEXT 10 DAYS · DOUBLE-TAP A DAY FOR HOURS · BACK FOR NOW",
                             color = colors.muted,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -253,8 +251,8 @@ fun ForecastScreen(
                                                                 "grid click index=$index " +
                                                                     "label=${day.weekdayShort} now=$isToday"
                                                             )
-                                                            if (isToday) onTodayToNow()
-                                                            else focusDay(index, "grid-click")
+                                                            // Select only — never leave 10-day (incl. NOW).
+                                                            onSelectDay(index)
                                                         },
                                                         onDoubleClick = {
                                                             Log.d(
@@ -262,8 +260,8 @@ fun ForecastScreen(
                                                                 "grid double index=$index " +
                                                                     "label=${day.weekdayShort} now=$isToday"
                                                             )
-                                                            if (isToday) onTodayToNow()
-                                                            else focusDay(index, "grid-double")
+                                                            // Any day incl. NOW → that day's hours, stay on forecast.
+                                                            focusDay(index, "grid-double")
                                                         }
                                                     )
                                                     .padding(vertical = 7.dp, horizontal = 2.dp),
