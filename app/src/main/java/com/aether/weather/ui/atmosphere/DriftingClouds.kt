@@ -12,20 +12,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import com.aether.weather.data.AtmosphereState
 import com.aether.weather.data.WeatherFeel
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
  * Sky Window–inspired drifting cumulus:
- * far / mid / near parallax layers, soft puffs with lit tops + shaded underbelly.
- * Density + wind from forecast; sits under rain/snow particles.
+ * far / mid / near parallax, structured multi-lobe silhouette (flat base + crown),
+ * lit tops / shaded underbelly. Density + wind from forecast.
  */
 @Composable
 fun DriftingCloudLayer(
@@ -91,7 +91,7 @@ private class CloudSprite(
     var scale: Float,
     val layer: Int,
     val seed: Int,
-    val puffCount: Int,
+    val lobeCount: Int,
     val flatness: Float
 )
 
@@ -118,7 +118,6 @@ private class CloudField {
         this.heavy = heavy
         this.night = night
         this.cirrus = feel == WeatherFeel.Clear || feel == WeatherFeel.Night
-        // Rebuild sprites when cover / style changes (preview switches, day swipe).
         val key = "${(this.density * 20).toInt()}|$heavy|$night|$cirrus|${feel.name}"
         if (key != layoutKey) {
             layoutKey = key
@@ -159,8 +158,8 @@ private class CloudField {
                 scale = scaleMul,
                 layer = layer,
                 seed = rng.nextInt(),
-                puffCount = if (cirrus) 3 + rng.nextInt(2) else 4 + rng.nextInt(3),
-                flatness = if (cirrus) 1.55f + rng.nextFloat() * 0.4f else 1f
+                lobeCount = if (cirrus) 3 + rng.nextInt(2) else 5 + rng.nextInt(3),
+                flatness = if (cirrus) 1.7f + rng.nextFloat() * 0.35f else 1.15f + rng.nextFloat() * 0.2f
             )
         }
     }
@@ -184,25 +183,31 @@ private class CloudField {
         if (!isActive()) return
         val w = scope.size.width
         val h = scope.size.height
-        // Draw far → near for correct overlap.
         for (layer in 0..2) {
             for (c in clouds) {
                 if (c.layer != layer) continue
                 val cx = c.x * w
                 val cy = c.y * h
-                val baseR = (minOf(w, h) * 0.07f) * c.scale *
+                val baseR = (minOf(w, h) * 0.075f) * c.scale *
                     (if (heavy) 1.12f else 1f) *
                     (0.85f + density * 0.25f)
-                val layerAlpha = when (layer) {
-                    0 -> 0.38f + density * 0.18f
-                    1 -> 0.48f + density * 0.22f
-                    else -> 0.58f + density * 0.28f
-                }.coerceAtMost(0.92f)
+                val layerAlpha = when {
+                    night -> when (layer) {
+                        0 -> 0.22f + density * 0.12f
+                        1 -> 0.28f + density * 0.14f
+                        else -> 0.34f + density * 0.16f
+                    }
+                    else -> when (layer) {
+                        0 -> 0.42f + density * 0.16f
+                        1 -> 0.52f + density * 0.20f
+                        else -> 0.62f + density * 0.24f
+                    }
+                }.coerceAtMost(if (night) 0.55f else 0.92f)
                 drawCumulus(
                     scope = scope,
                     center = Offset(cx, cy),
                     baseR = baseR,
-                    puffCount = c.puffCount,
+                    lobeCount = c.lobeCount,
                     seed = c.seed,
                     flatness = c.flatness,
                     alpha = layerAlpha,
@@ -215,11 +220,14 @@ private class CloudField {
     }
 }
 
+/**
+ * Structured cumulus: wide flat bank + crown lobes (not a ring of soft circles).
+ */
 private fun drawCumulus(
     scope: DrawScope,
     center: Offset,
     baseR: Float,
-    puffCount: Int,
+    lobeCount: Int,
     seed: Int,
     flatness: Float,
     alpha: Float,
@@ -229,77 +237,117 @@ private fun drawCumulus(
 ) {
     val rng = Random(seed)
     val body = when {
-        night && heavy -> Color(0xFF6E7690)
-        night -> Color(0xFF8A92A8)
+        night && heavy -> Color(0xFF3A4054)
+        night -> Color(0xFF4A5168)
         heavy -> Color(0xFFA8B0C4)
         cirrus -> Color(0xFFF4F8FF)
-        else -> Color(0xFFF2F5FA)
+        else -> Color(0xFFF0F4FA)
     }
     val lit = when {
-        night -> Color(0xFFB0B8CC)
+        night -> Color(0xFF7A8298)
         heavy -> Color(0xFFD5DBE8)
         else -> Color(0xFFFFFFFF)
     }
     val shade = when {
-        night && heavy -> Color(0xFF4A5166)
-        night -> Color(0xFF5C6478)
-        heavy -> Color(0xFF7E869A)
-        else -> Color(0xFFB8C0D0)
+        night && heavy -> Color(0xFF222634)
+        night -> Color(0xFF2C3244)
+        heavy -> Color(0xFF6E7690)
+        else -> Color(0xFF9AA4B8)
     }
 
-    // Soft underbelly first (shadow)
-    for (i in 0 until puffCount) {
-        val ang = (i / puffCount.toFloat()) * Math.PI.toFloat() * 2f + rng.nextFloat()
-        val ox = cos(ang) * baseR * 0.55f * flatness * (0.7f + rng.nextFloat() * 0.5f)
-        val oy = sin(ang) * baseR * 0.28f + baseR * 0.22f
-        val r = baseR * (0.42f + rng.nextFloat() * 0.28f) * (if (cirrus) 0.85f else 1f)
+    val halfW = baseR * flatness * (if (cirrus) 1.35f else 1.55f)
+    val bankH = baseR * (if (cirrus) 0.32f else 0.42f)
+
+    // --- Underside shade strip (flat belly) ---
+    scope.drawOval(
+        color = shade.copy(alpha = alpha * (if (night) 0.55f else 0.5f)),
+        topLeft = Offset(center.x - halfW * 0.95f, center.y - bankH * 0.15f),
+        size = Size(halfW * 1.9f, bankH * 1.15f)
+    )
+
+    // --- Body bank (wide oval core) ---
+    scope.drawOval(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                body.copy(alpha = alpha * 0.92f),
+                body.copy(alpha = alpha * 0.75f),
+                shade.copy(alpha = alpha * 0.55f)
+            ),
+            startY = center.y - bankH,
+            endY = center.y + bankH * 0.85f
+        ),
+        topLeft = Offset(center.x - halfW * 0.88f, center.y - bankH * 0.55f),
+        size = Size(halfW * 1.76f, bankH * 1.35f)
+    )
+
+    // --- Crown lobes along the top ridge (deterministic silhouette) ---
+    val lobes = if (cirrus) lobeCount.coerceIn(3, 4) else lobeCount.coerceIn(5, 7)
+    for (i in 0 until lobes) {
+        val t = if (lobes == 1) 0.5f else i / (lobes - 1f)
+        // Slight uneven spacing for organic crown
+        val jitter = (rng.nextFloat() - 0.5f) * 0.06f
+        val ox = (-0.85f + (t + jitter) * 1.7f) * halfW * 0.92f
+        // End lobes sit lower; center lobes rise (classic cumulus mound)
+        val rise = sin(t * Math.PI.toFloat()) * baseR * (if (cirrus) 0.35f else 0.55f)
+        val oy = -bankH * 0.35f - rise
+        val r = baseR * when {
+            cirrus -> 0.28f + rng.nextFloat() * 0.12f
+            i == 0 || i == lobes - 1 -> 0.38f + rng.nextFloat() * 0.1f
+            else -> 0.48f + rng.nextFloat() * 0.18f
+        }
+        // Shade lower half of lobe
         scope.drawCircle(
-            color = shade.copy(alpha = alpha * 0.42f),
-            radius = r,
-            center = center + Offset(ox, oy)
+            color = shade.copy(alpha = alpha * 0.35f),
+            radius = r * 0.95f,
+            center = center + Offset(ox, oy + r * 0.35f)
         )
-    }
-
-    // Body puffs
-    for (i in 0 until puffCount) {
-        val ang = (i / puffCount.toFloat()) * Math.PI.toFloat() * 2f + 0.4f + rng.nextFloat()
-        val ox = cos(ang) * baseR * 0.5f * flatness * (0.65f + rng.nextFloat() * 0.55f)
-        val oy = sin(ang) * baseR * 0.32f * (0.4f + rng.nextFloat() * 0.4f)
-        val r = baseR * (0.48f + rng.nextFloat() * 0.32f)
+        // Body lobe
         scope.drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    body.copy(alpha = alpha * 0.95f),
-                    body.copy(alpha = alpha * 0.55f),
-                    body.copy(alpha = 0f)
+                    body.copy(alpha = alpha * 0.98f),
+                    body.copy(alpha = alpha * 0.7f),
+                    body.copy(alpha = alpha * 0.15f)
                 ),
-                center = center + Offset(ox, oy - r * 0.15f),
-                radius = r * 1.15f
+                center = center + Offset(ox, oy - r * 0.2f),
+                radius = r * 1.2f
             ),
             radius = r,
             center = center + Offset(ox, oy)
         )
-    }
-
-    // Lit tops
-    if (!cirrus || !night) {
-        val tops = if (cirrus) 2 else (puffCount / 2).coerceAtLeast(2)
-        for (i in 0 until tops) {
-            val ox = (i - tops / 2f) * baseR * 0.35f * flatness +
-                (rng.nextFloat() - 0.5f) * baseR * 0.15f
-            val oy = -baseR * (0.35f + rng.nextFloat() * 0.2f)
-            val r = baseR * (0.28f + rng.nextFloat() * 0.18f)
+        // Lit crown highlight
+        if (!night || !cirrus) {
             scope.drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        lit.copy(alpha = alpha * (if (night) 0.35f else 0.7f)),
+                        lit.copy(alpha = alpha * (if (night) 0.28f else 0.72f)),
                         lit.copy(alpha = 0f)
                     ),
-                    center = center + Offset(ox, oy),
-                    radius = r
+                    center = center + Offset(ox - r * 0.12f, oy - r * 0.45f),
+                    radius = r * 0.65f
+                ),
+                radius = r * 0.55f,
+                center = center + Offset(ox - r * 0.1f, oy - r * 0.4f)
+            )
+        }
+    }
+
+    // Soft side bolsters so the bank doesn’t look like a single oval
+    if (!cirrus) {
+        for (side in listOf(-1f, 1f)) {
+            val ox = side * halfW * 0.72f
+            val r = baseR * 0.4f
+            scope.drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        body.copy(alpha = alpha * 0.85f),
+                        body.copy(alpha = 0f)
+                    ),
+                    center = center + Offset(ox, -bankH * 0.1f),
+                    radius = r * 1.3f
                 ),
                 radius = r,
-                center = center + Offset(ox, oy)
+                center = center + Offset(ox, -bankH * 0.05f)
             )
         }
     }

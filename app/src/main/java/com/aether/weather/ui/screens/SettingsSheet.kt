@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,23 +84,27 @@ fun SettingsOverlay(
                 .clickable(onClick = onDismiss)
         )
         val sheetShelfId = remember { "settings-sheet-${UUID.randomUUID()}" }
+        val screenH = LocalConfiguration.current.screenHeightDp.dp
+        // Cap sheet so ~half the sky stays visible for Background live preview.
+        val sheetMax = (screenH * 0.48f).coerceIn(280.dp, 420.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .heightIn(max = sheetMax)
                 .snowShelf(sheetShelfId)
                 .settledSnowDraw(sheetShelfId)
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(Color(0xCCFFFFFF))
-                .padding(horizontal = 22.dp, vertical = 12.dp)
+                .padding(horizontal = 18.dp, vertical = 8.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             Box(
                 Modifier
                     .align(Alignment.CenterHorizontally)
-                    .padding(bottom = 16.dp)
-                    .height(4.dp)
-                    .fillMaxWidth(0.12f)
+                    .padding(bottom = 8.dp)
+                    .height(3.dp)
+                    .fillMaxWidth(0.1f)
                     .clip(RoundedCornerShape(2.dp))
                     .background(Color(0x331A2233))
             )
@@ -109,7 +115,7 @@ fun SettingsOverlay(
                 Text(
                     "Settings",
                     color = Ink,
-                    fontSize = 22.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -117,16 +123,16 @@ fun SettingsOverlay(
                     "Done",
                     color = Ink,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0x141A2233))
                         .clickable(onClick = onDismiss)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 )
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
             SectionLabel("Location")
             SegmentedTwo(
                 left = "Auto",
@@ -142,21 +148,21 @@ fun SettingsOverlay(
                     "Search and pin a place."
                 },
                 color = InkMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             if (state.settings.locationMode == LocationMode.Fixed) {
-                Spacer(Modifier.height(12.dp))
-                Text("Place", color = InkMuted, fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = state.placeQuery.ifBlank { state.settings.fixedPlaceName },
                     onValueChange = onPlaceQuery,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 52.dp),
                     singleLine = true,
                     placeholder = { Text("Search city") },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0x1F1A2233),
                         unfocusedBorderColor = Color(0x1F1A2233),
@@ -168,18 +174,18 @@ fun SettingsOverlay(
                     Text(
                         place.displayName,
                         color = Ink,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { onPickPlace(place) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
             SectionLabel("Units")
             SegmentedTwo(
                 left = "°C",
@@ -189,23 +195,23 @@ fun SettingsOverlay(
                 onRight = { onTempUnit(TempUnit.Fahrenheit) }
             )
             Text(
-                "Wind follows: km/h with °C, mph with °F. Rain amount in mm.",
+                "Wind: km/h with °C, mph with °F.",
                 color = InkMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
             SectionLabel("Background")
             Text(
-                "Live preview on the sky behind this sheet. Weather stays condition-linked unless you browse here.",
+                "Sky stays visible above — browse previews live.",
                 color = InkMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 10.dp)
+                fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 6.dp)
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 PreviewChip("Live", state.atmospherePreviewKind == AtmospherePreviewKind.Live) {
                     onAtmospherePreview(AtmospherePreviewKind.Live)
@@ -232,7 +238,7 @@ fun SettingsOverlay(
                     onAtmospherePreview(AtmospherePreviewKind.Storm)
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             SegmentedTwo(
                 left = "Day",
                 right = "Night",
@@ -242,17 +248,17 @@ fun SettingsOverlay(
             )
             Text(
                 if (state.atmospherePreviewKind == AtmospherePreviewKind.Live) {
-                    "Showing the atmosphere for the current / selected forecast day."
+                    "Live forecast atmosphere."
                 } else {
-                    "Preview only — closes back to live weather when you tap Done."
+                    "Preview only — Done returns to live weather."
                 },
                 color = InkMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 8.dp)
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             if (hasFlash) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 TorchToggleRow(
                     checked = state.settings.flashTorchWithLightning,
                     onCheckedChange = { wantOn ->
@@ -266,20 +272,20 @@ fun SettingsOverlay(
                     }
                 )
                 Text(
-                    "Short torch pulses only during Storm lightning (live weather or Storm preview). Off by default.",
+                    "Torch pulses with Storm lightning. Off by default.",
                     color = InkMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 8.dp)
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Weather data by Open-Meteo.com (CC BY 4.0)",
+                "Open-Meteo · CC BY 4.0",
                 color = InkSoft,
-                fontSize = 12.sp
+                fontSize = 11.sp
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 }
@@ -295,7 +301,7 @@ private fun TorchToggleRow(
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0x0F1A2233))
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -327,13 +333,13 @@ private fun PreviewChip(label: String, selected: Boolean, onClick: () -> Unit) {
         label,
         color = if (selected) Color.White else Ink,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) Ink else Color.White)
-            .border(1.dp, if (selected) Ink else Color(0x1F1A2233), RoundedCornerShape(10.dp))
+            .border(1.dp, if (selected) Ink else Color(0x1F1A2233), RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
     )
 }
 
@@ -342,10 +348,10 @@ private fun SectionLabel(text: String) {
     Text(
         text.uppercase(),
         color = InkMuted,
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.2.sp,
-        modifier = Modifier.padding(bottom = 10.dp)
+        letterSpacing = 1.1.sp,
+        modifier = Modifier.padding(bottom = 6.dp)
     )
 }
 
@@ -381,14 +387,14 @@ private fun SegmentChip(
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) Color.White else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(vertical = 11.dp),
+            .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             color = if (selected) Ink else InkSoft,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 14.sp
+            fontSize = 13.sp
         )
     }
 }

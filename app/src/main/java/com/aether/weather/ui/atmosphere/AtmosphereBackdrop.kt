@@ -49,7 +49,7 @@ fun AtmosphereBackdrop(
     /** Persisted setting: pulse device torch with storm lightning (default off). */
     flashTorchWithLightning: Boolean = false
 ) {
-    val colors = paletteColors(state.palette)
+    val colors = paletteColors(state.palette, night = state.isNight || state.feel == WeatherFeel.Night)
     val c0 by animateColorAsState(colors[0], tween(900), label = "sky0")
     val c1 by animateColorAsState(colors[1], tween(900), label = "sky1")
     val c2 by animateColorAsState(colors[2], tween(900), label = "sky2")
@@ -99,9 +99,10 @@ fun AtmosphereBackdrop(
             .background(Brush.verticalGradient(listOf(c0, c1, c2, c3)))
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            // Night must read clearly darker than day (deepen over palette stops).
             val dim = when {
-                state.isNight -> 0.62f
-                state.dimSky -> 0.78f
+                state.isNight || state.feel == WeatherFeel.Night -> 0.34f
+                state.dimSky -> 0.72f
                 else -> 1f
             }
             if (dim < 1f) {
@@ -116,7 +117,7 @@ fun AtmosphereBackdrop(
                         state.feel == WeatherFeel.Clear ||
                         state.feel == WeatherFeel.WarmPartly ||
                         state.feel == WeatherFeel.Fog,
-                    starAlpha = if (state.heavyClouds || state.cloudDensity > 0.55f) 0.35f else 1f
+                    starAlpha = if (state.heavyClouds || state.cloudDensity > 0.55f) 0.22f else 0.55f
                 )
             }
 
@@ -251,20 +252,50 @@ private fun DrawScope.drawNightSky(
 ) {
     if (showMoon) {
         val moon = Offset(size.width * 0.78f, size.height * 0.20f + floatY)
-        drawCircle(Color(0xFFF5F0FF), radius = 28f, center = moon)
-        drawCircle(Color(0x594854B7), radius = 28f, center = moon + Offset(10f, 0f))
+        // Softer moon so it doesn’t wash out the dark vault.
+        drawCircle(Color(0xFFD8D2E8).copy(alpha = 0.85f), radius = 22f, center = moon)
+        drawCircle(Color(0x66404070), radius = 22f, center = moon + Offset(8f, 0f))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x33E8E4F5), Color.Transparent),
+                center = moon,
+                radius = 48f
+            ),
+            radius = 48f,
+            center = moon
+        )
     }
-    for (i in 0 until 18) {
+    for (i in 0 until 14) {
         val x = (i * 47 % size.width.toInt()).toFloat()
         val y = (i * 89 % (size.height * 0.55f).toInt()).toFloat() + 40f
-        val twinkle = (0.35f + 0.65f * ((sin((twinklePhase * 6.28f) + i) + 1f) / 2f)) * starAlpha
-        drawCircle(Color.White.copy(alpha = twinkle), radius = 1.6f, center = Offset(x, y))
+        val twinkle = (0.22f + 0.45f * ((sin((twinklePhase * 6.28f) + i) + 1f) / 2f)) * starAlpha
+        drawCircle(Color.White.copy(alpha = twinkle), radius = 1.25f, center = Offset(x, y))
     }
 }
 
-private fun paletteColors(palette: AtmospherePalette): List<Color> = when (palette) {
-    AtmospherePalette.Sunrise -> listOf(Sunrise0, Sunrise33, Sunrise67, Sunrise100)
-    AtmospherePalette.CloudLine -> listOf(Cloud0, Cloud33, Cloud67, Cloud100)
-    AtmospherePalette.Cruising -> listOf(Cruising0, Cruising33, Cruising67, Cruising100)
-    AtmospherePalette.Stratosphere -> listOf(Strato0, Strato33, Strato67, Strato100)
+private fun paletteColors(palette: AtmospherePalette, night: Boolean): List<Color> {
+    val day = when (palette) {
+        AtmospherePalette.Sunrise -> listOf(Sunrise0, Sunrise33, Sunrise67, Sunrise100)
+        AtmospherePalette.CloudLine -> listOf(Cloud0, Cloud33, Cloud67, Cloud100)
+        AtmospherePalette.Cruising -> listOf(Cruising0, Cruising33, Cruising67, Cruising100)
+        AtmospherePalette.Stratosphere -> listOf(Strato0, Strato33, Strato67, Strato100)
+    }
+    if (!night) return day
+    // Deep night vault — keep hue family, crush luminance.
+    return when (palette) {
+        AtmospherePalette.Stratosphere -> listOf(
+            Color(0xFF1A2240),
+            Color(0xFF151C38),
+            Color(0xFF10162C),
+            Color(0xFF0A0E1C)
+        )
+        else -> day.map { c ->
+            Color(
+                red = c.red * 0.22f,
+                green = c.green * 0.24f,
+                blue = c.blue * 0.38f,
+                alpha = 1f
+            )
+        }
+    }
 }
