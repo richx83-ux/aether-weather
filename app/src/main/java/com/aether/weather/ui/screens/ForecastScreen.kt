@@ -199,57 +199,57 @@ fun ForecastScreen(
             // cancels Compose double-tap recognition on the cells.
             GlassPanel(colors, Modifier.fillMaxWidth()) {
                 Column {
-                    Text(
-                        "NEXT 10 DAYS · DOUBLE-TAP A DAY FOR HOURS · BACK FOR NOW",
-                        color = colors.muted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        for (row in 0 until 2) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                for (col in 0 until 5) {
-                                    val index = row * 5 + col
-                                    val day = days.getOrNull(index)
-                                    if (day == null) {
-                                        Spacer(Modifier.weight(1f))
-                                    } else {
-                                        ForecastDayCell(
-                                            index = index,
-                                            day = day,
-                                            isToday = index == 0,
-                                            selected = index == selectedIndex,
-                                            lightInk = state.atmosphere.lightInk,
-                                            colors = colors,
-                                            unit = unit,
-                                            modifier = Modifier.weight(1f),
-                                            onSelect = { i ->
-                                                Log.d(
-                                                    NAV_TAG,
-                                                    "grid click index=$i label=${day.weekdayShort} " +
-                                                        "now=${i == 0}"
-                                                )
-                                                onSelectDay(i)
-                                            },
-                                            onDoubleTap = { i ->
-                                                Log.d(
-                                                    NAV_TAG,
-                                                    "grid double index=$i label=${day.weekdayShort} " +
-                                                        "now=${i == 0}"
-                                                )
-                                                focusDay(i, "grid-double")
-                                            }
-                                        )
+                        Text(
+                            "NEXT 10 DAYS · RE-TAP DAY FOR HOURS · BACK FOR NOW",
+                            color = colors.muted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            for (row in 0 until 2) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    for (col in 0 until 5) {
+                                        val index = row * 5 + col
+                                        val day = days.getOrNull(index)
+                                        if (day == null) {
+                                            Spacer(Modifier.weight(1f))
+                                        } else {
+                                            ForecastDayCell(
+                                                index = index,
+                                                day = day,
+                                                isToday = index == 0,
+                                                selected = index == selectedIndex,
+                                                lightInk = state.atmosphere.lightInk,
+                                                colors = colors,
+                                                unit = unit,
+                                                modifier = Modifier.weight(1f),
+                                                onSelect = { i ->
+                                                    Log.d(
+                                                        NAV_TAG,
+                                                        "grid click index=$i label=${day.weekdayShort} " +
+                                                            "now=${i == 0} selected=false"
+                                                    )
+                                                    onSelectDay(i)
+                                                },
+                                                onFocus = { i, source ->
+                                                    Log.d(
+                                                        NAV_TAG,
+                                                        "grid focus index=$i label=${day.weekdayShort} " +
+                                                            "now=${i == 0} source=$source"
+                                                    )
+                                                    focusDay(i, source)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
                 }
             }
 
@@ -414,10 +414,12 @@ fun ForecastScreen(
 }
 
 /**
- * One 10-day cell. Uses [combinedClickable] with an explicit [onDoubleClick].
- * Lives outside the forecast [verticalScroll] so the parent scroll gesture
- * cannot cancel double-tap recognition. A short same-cell tap window is a
- * backup if the platform swallows the foundation double-click (logs both paths).
+ * One 10-day cell. Primary open gesture is reliable and scroll-safe:
+ * - first tap → select
+ * - re-tap while already selected → [onFocus] / focusDay (hours)
+ * - long-press → focusDay
+ * Does not register onDoubleClick (that delays onClick on many devices).
+ * Stays on forecast for every cell including NOW.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -431,26 +433,9 @@ private fun ForecastDayCell(
     unit: TempUnit,
     modifier: Modifier = Modifier,
     onSelect: (Int) -> Unit,
-    onDoubleTap: (Int) -> Unit
+    onFocus: (Int, String) -> Unit
 ) {
     val interactionSource = remember(index) { MutableInteractionSource() }
-    val doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var lastSelectUptimeMs by remember(index) { mutableLongStateOf(0L) }
-
-    fun handleSelect() {
-        val now = android.os.SystemClock.uptimeMillis()
-        val gap = now - lastSelectUptimeMs
-        lastSelectUptimeMs = now
-        // Backup path: two selects within double-tap timeout on the same cell
-        // (fires only when foundation onDoubleClick did not consume the pair).
-        if (gap in 1 until doubleTapTimeoutMs) {
-            Log.d(NAV_TAG, "grid double-fallback index=$index gapMs=$gap")
-            lastSelectUptimeMs = 0L
-            onDoubleTap(index)
-        } else {
-            onSelect(index)
-        }
-    }
 
     Column(
         modifier = modifier
@@ -479,11 +464,14 @@ private fun ForecastDayCell(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = { handleSelect() },
-                onDoubleClick = {
-                    lastSelectUptimeMs = 0L
-                    onDoubleTap(index)
-                }
+                onClick = {
+                    if (selected) {
+                        onFocus(index, "grid-reselect")
+                    } else {
+                        onSelect(index)
+                    }
+                },
+                onLongClick = { onFocus(index, "grid-long") }
             )
             .padding(vertical = 7.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
