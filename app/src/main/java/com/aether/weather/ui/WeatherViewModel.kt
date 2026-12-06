@@ -249,13 +249,14 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun pickPlace(place: GeoPlace) {
         viewModelScope.launch {
             settingsStore.setFixedPlace(place)
+            val city = place.primaryLabel
             _state.update {
                 it.copy(
-                    placeQuery = place.name,
+                    placeQuery = city,
                     placeSuggestions = emptyList(),
                     settings = it.settings.copy(
                         locationMode = LocationMode.Fixed,
-                        fixedPlaceName = place.name,
+                        fixedPlaceName = city,
                         fixedLatitude = place.latitude,
                         fixedLongitude = place.longitude
                     )

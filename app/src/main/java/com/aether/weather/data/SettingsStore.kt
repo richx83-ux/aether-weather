@@ -51,7 +51,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setFixedPlace(place: GeoPlace) {
         context.dataStore.edit {
             it[locationModeKey] = "fixed"
-            it[placeNameKey] = place.name
+            // Persist city/locality only — not "Region, Country".
+            it[placeNameKey] = place.primaryLabel
             it[latKey] = place.latitude
             it[lonKey] = place.longitude
         }

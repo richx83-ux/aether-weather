@@ -118,8 +118,13 @@ data class GeoPlace(
     val longitude: Double,
     val timezone: String?
 ) {
+    /** City / locality only — use for saved place + weather header. */
+    val primaryLabel: String
+        get() = PlaceLabels.primary(name, admin1, country)
+
+    /** City-first with region/country for search disambiguation. */
     val displayName: String
-        get() = listOfNotNull(name, admin1, country).distinct().joinToString(", ")
+        get() = PlaceLabels.display(name, admin1, country)
 }
 
 enum class LocationMode { Auto, Fixed }
@@ -192,7 +197,7 @@ data class GeocodingResponse(
 
 @Serializable
 data class GeocodingResult(
-    val id: Long,
+    val id: Long = 0L,
     val name: String,
     val latitude: Double,
     val longitude: Double,

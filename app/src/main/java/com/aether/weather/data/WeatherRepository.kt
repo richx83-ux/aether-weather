@@ -75,7 +75,8 @@ class WeatherRepository(
         }
         val device = currentDeviceLocation()
         if (device != null) {
-            val label = reverseGeocode(device.first, device.second) ?: "Current location"
+            // City-first label (never region/admin1 alone when a place name exists).
+            val label = reverseGeocodeCity(device.first, device.second) ?: "Current location"
             return Target(label, device.first, device.second)
         }
         // Fallback when permission missing / location unavailable
@@ -109,14 +110,56 @@ class WeatherRepository(
         }
     }
 
+    /**
+     * Resolve a city/locality label for GPS.
+     * 1) Open-Meteo reverse → [GeoPlace.name] (city)
+     * 2) Android Geocoder with city-first field order (locality before adminArea)
+     */
+    private fun reverseGeocodeCity(lat: Double, lon: Double): String? {
+        val fromOpenMeteo = runCatching { api.reverseGeocode(lat, lon) }.getOrNull()
+        if (fromOpenMeteo != null) {
+            return fromOpenMeteo.primaryLabel
+        }
+        return reverseGeocodeAndroid(lat, lon)
+    }
+
     @Suppress("DEPRECATION")
-    private fun reverseGeocode(lat: Double, lon: Double): String? {
+    private fun reverseGeocodeAndroid(lat: Double, lon: Double): String? {
         return runCatching {
             if (!Geocoder.isPresent()) return null
             val geocoder = Geocoder(context, Locale.getDefault())
-            val results = geocoder.getFromLocation(lat, lon, 1)
+            val results = geocoder.getFromLocation(lat, lon, 3)
+            for (address in results.orEmpty()) {
+                val label = PlaceLabels.fromAndroidAddress(
+                    locality = address.locality,
+                    subLocality = address.subLocality,
+                    featureName = address.featureName,
+                    thoroughfare = address.thoroughfare,
+                    subAdminArea = address.subAdminArea,
+                    adminArea = address.adminArea,
+                    countryName = address.countryName
+                )
+                // Prefer a result that resolved to locality/subLocality/feature — not bare admin.
+                if (address.locality != null || address.subLocality != null) {
+                    return label
+                }
+                if (label != null &&
+                    !label.equals(address.adminArea, ignoreCase = true)
+                ) {
+                    return label
+                }
+            }
+            // Last resort: first address city-first chain (may be admin if nothing else).
             val first = results?.firstOrNull() ?: return null
-            first.locality ?: first.subAdminArea ?: first.adminArea ?: first.countryName
+            PlaceLabels.fromAndroidAddress(
+                locality = first.locality,
+                subLocality = first.subLocality,
+                featureName = first.featureName,
+                thoroughfare = first.thoroughfare,
+                subAdminArea = first.subAdminArea,
+                adminArea = first.adminArea,
+                countryName = first.countryName
+            )
         }.getOrNull()
     }
 }

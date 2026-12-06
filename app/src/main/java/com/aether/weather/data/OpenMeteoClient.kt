@@ -1,5 +1,7 @@
 package com.aether.weather.data
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -72,17 +74,98 @@ class OpenMeteoClient(
             }
             val body = response.body?.string().orEmpty()
             val parsed = json.decodeFromString(GeocodingResponse.serializer(), body)
-            return parsed.results.orEmpty().map {
-                GeoPlace(
-                    id = it.id,
-                    name = it.name,
-                    country = it.country,
-                    admin1 = it.admin1,
-                    latitude = it.latitude,
-                    longitude = it.longitude,
-                    timezone = it.timezone
-                )
-            }
+            return parsed.results.orEmpty().map { it.toGeoPlace() }
         }
     }
+
+    /**
+     * Reverse geocode lat/lon to a city-level place.
+     * Open-Meteo has no reverse endpoint — uses Nominatim (OSM) and picks
+     * city/town/village over county/state (e.g. Birmingham not West Midlands).
+     */
+    fun reverseGeocode(latitude: Double, longitude: Double): GeoPlace? {
+        val url = "https://nominatim.openstreetmap.org/reverse".toHttpUrl().newBuilder()
+            .addQueryParameter("lat", latitude.toString())
+            .addQueryParameter("lon", longitude.toString())
+            .addQueryParameter("format", "json")
+            .addQueryParameter("addressdetails", "1")
+            // zoom 10 ≈ city; avoids street-level noise while staying below region
+            .addQueryParameter("zoom", "10")
+            .build()
+
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "AetherWeather/1.0 (Android; Open-Meteo + Nominatim reverse)")
+            .get()
+            .build()
+
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body?.string().orEmpty()
+            val parsed = runCatching {
+                json.decodeFromString(NominatimReverse.serializer(), body)
+            }.getOrNull() ?: return null
+            val addr = parsed.address
+            val city = sequenceOf(
+                addr?.city,
+                addr?.town,
+                addr?.village,
+                addr?.municipality,
+                addr?.cityDistrict,
+                addr?.suburb,
+                parsed.name
+            ).mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                .firstOrNull { candidate ->
+                    !candidate.equals(addr?.county, ignoreCase = true) &&
+                        !candidate.equals(addr?.state, ignoreCase = true) &&
+                        !candidate.equals(addr?.stateDistrict, ignoreCase = true) &&
+                        !candidate.equals(addr?.country, ignoreCase = true)
+                }
+                ?: sequenceOf(addr?.city, addr?.town, addr?.village, addr?.municipality, parsed.name)
+                    .mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
+                    .firstOrNull()
+                ?: return null
+            val region = addr?.stateDistrict ?: addr?.county ?: addr?.state
+            GeoPlace(
+                id = parsed.placeId ?: 0L,
+                name = city,
+                country = addr?.country,
+                admin1 = region,
+                latitude = latitude,
+                longitude = longitude,
+                timezone = null
+            )
+        }
+    }
+
+    private fun GeocodingResult.toGeoPlace() = GeoPlace(
+        id = id,
+        name = name,
+        country = country,
+        admin1 = admin1,
+        latitude = latitude,
+        longitude = longitude,
+        timezone = timezone
+    )
 }
+
+@Serializable
+private data class NominatimReverse(
+    @SerialName("place_id") val placeId: Long? = null,
+    val name: String? = null,
+    val address: NominatimAddress? = null
+)
+
+@Serializable
+private data class NominatimAddress(
+    val city: String? = null,
+    val town: String? = null,
+    val village: String? = null,
+    val municipality: String? = null,
+    @SerialName("city_district") val cityDistrict: String? = null,
+    val suburb: String? = null,
+    val county: String? = null,
+    @SerialName("state_district") val stateDistrict: String? = null,
+    val state: String? = null,
+    val country: String? = null
+)

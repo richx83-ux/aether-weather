@@ -29,7 +29,7 @@ Minimum requirements: Android Studio Ladybug+ (or equivalent with AGP 8.7), JDK 
 
 ## Weather data
 
-Forecast and geocoding from **[Open-Meteo](https://open-meteo.com/)**.
+Forecast and geocoding from **[Open-Meteo](https://open-meteo.com/)**. Place labels are **city-first**: forward search uses Open-Meteo `name`; Auto GPS reverse uses Nominatim city/town (not county/region). Admin1/region is only for search disambiguation, never the sole primary label when a city exists.
 
 > Weather data by Open-Meteo.com ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
