@@ -74,6 +74,10 @@ private fun DrawScope.drawAetherGlyph(
         WeatherIcon.Sun -> drawSun(s, stroke, p.warm)
         WeatherIcon.Moon -> drawMoon(s, stroke, p.warm, p.accent)
         WeatherIcon.Cloud -> drawCloud(s, stroke, p.cloud, y = 0.52f)
+        WeatherIcon.CloudDrizzle -> {
+            drawCloud(s, stroke, p.cloud, y = 0.42f, scale = 0.92f)
+            drawDrizzleBeads(s, stroke, p.precip, top = 0.64f)
+        }
         WeatherIcon.Partly -> {
             // Sun peeks upper-left (distinct from sheets that tuck sun upper-right).
             drawSunCompact(s, stroke, p.warm, center = Offset(s * 0.30f, s * 0.30f), scale = 0.55f)
@@ -181,7 +185,19 @@ private fun DrawScope.drawCloud(
     drawPath(path, color, style = stroke)
 }
 
-/** Vertical teardrop dots under cloud — not diagonal dashes. */
+/** Two small vertical beads — drizzle, not multi-streak rain. */
+private fun DrawScope.drawDrizzleBeads(s: Float, stroke: Stroke, color: Color, top: Float) {
+    val xs = floatArrayOf(0.42f, 0.58f)
+    for (xFrac in xs) {
+        val x = s * xFrac
+        val y0 = s * top
+        val y1 = y0 + s * 0.10f
+        drawCircle(color, radius = stroke.width * 0.55f, center = Offset(x, y0))
+        drawCircle(color, radius = stroke.width * 0.70f, center = Offset(x, y1))
+    }
+}
+
+/** Three vertical teardrop marks under cloud — true rain (not diagonal dashes). */
 private fun DrawScope.drawRainDots(s: Float, stroke: Stroke, color: Color, top: Float) {
     val xs = floatArrayOf(0.34f, 0.50f, 0.66f)
     val lens = floatArrayOf(0.14f, 0.18f, 0.14f)

@@ -314,7 +314,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             if (day == null) base
             else WeatherMapping.withPrecip(
                 state = base,
-                weatherCode = day.weatherCode,
+                weatherCode = WeatherMapping.representativeDayCode(day),
                 precipProbability = day.precipProbability,
                 precipMm = day.precipSumMm,
                 windKmh = day.windMaxKmh

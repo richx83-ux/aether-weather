@@ -4,18 +4,23 @@ object WeatherMapping {
 
     private val snowCodes = listOf(71, 73, 75, 77, 85, 86)
     private val heavySnowCodes = listOf(75, 86)
+    private val stormCodes = listOf(95, 96, 99)
 
+    /** WMO 51–57: drizzle / freezing drizzle — not rain. */
     private val drizzleCodes = listOf(51, 53, 55, 56, 57)
+    /** WMO 61–67, 80–82: rain / rain showers. */
     private val rainCodes = listOf(61, 63, 66, 80, 81)
     private val heavyRainCodes = listOf(65, 67, 82)
+    private val allRainCodes = rainCodes + heavyRainCodes
+    private val dryOrCloudyCodes = listOf(0, 1, 2, 3)
 
     fun iconFor(code: Int, isDay: Boolean): WeatherIcon = when (code) {
         0 -> if (isDay) WeatherIcon.Sun else WeatherIcon.Moon
         1, 2 -> if (isDay) WeatherIcon.Partly else WeatherIcon.Cloud
         3 -> WeatherIcon.Cloud
         45, 48 -> WeatherIcon.Fog
-        // Drizzle reads closer to cloudy/light precip than heavy rain.
-        in drizzleCodes -> WeatherIcon.Cloud
+        // Drizzle ≠ rain: few beads, never multi-streak rain.
+        in drizzleCodes -> WeatherIcon.CloudDrizzle
         in rainCodes -> WeatherIcon.Rain
         in heavyRainCodes -> WeatherIcon.Rain
         71, 73, 75, 77, 85, 86 -> WeatherIcon.Snow
@@ -26,7 +31,7 @@ object WeatherMapping {
     /**
      * Day-grid / day-summary glyph: Open-Meteo daily weather_code is the *most severe*
      * condition of the day, which overstates rain on mostly-cloudy + drizzle days.
-     * Prefer the dominant hourly condition (daytime hours), softened by precip sum.
+     * Prefer the dominant hourly condition (daytime hours), with a hard precip softener.
      */
     fun iconForDay(day: DayForecast, isDay: Boolean = true): WeatherIcon =
         iconFor(representativeDayCode(day), isDay)
@@ -34,42 +39,98 @@ object WeatherMapping {
     fun conditionLabelForDay(day: DayForecast, isDay: Boolean = true): String =
         conditionLabel(representativeDayCode(day), isDay, day.windMaxKmh)
 
+    /**
+     * Representative WMO code for day glyphs / day atmosphere.
+     *
+     * Rules (in order):
+     * 1. Prefer daytime hourly majority over daily “most severe”.
+     * 2. If precip sum < ~1 mm → never rain/heavy-rain (Cloud or drizzle only).
+     * 3. Dry/cloudy/drizzle hourly majority wins even when daily code is rain.
+     */
     fun representativeDayCode(day: DayForecast): Int {
-        val softenedDaily = softenSeverePrecipCode(day.weatherCode, day.precipSumMm)
+        val precip = day.precipSumMm
         val samples = day.hours.filter { it.isDay }.ifEmpty { day.hours }
-        if (samples.isEmpty()) return softenedDaily
+        val modeCode = dominantHourlyCode(samples)
 
-        val modeCode = samples
-            .groupingBy { it.weatherCode }
-            .eachCount()
-            .maxWithOrNull(compareBy({ it.value }, { -categorySeverity(it.key) }))
-            ?.key
-            ?: softenedDaily
+        // Hourly majority is the default signal when present.
+        var code = modeCode ?: day.weatherCode
 
-        val modeSev = categorySeverity(modeCode)
-        val dailySev = categorySeverity(day.weatherCode)
+        if (samples.isNotEmpty() && modeCode != null) {
+            val dryishCount = samples.count { hour ->
+                val c = hour.weatherCode
+                c in dryOrCloudyCodes || c in drizzleCodes || c in listOf(45, 48)
+            }
+            val dryishMajority = dryishCount * 2 >= samples.size
+            // Mostly cloudy/clear/drizzle daytime → keep that, ignore severe daily.
+            if (dryishMajority) {
+                code = modeCode
+            } else if (categorySeverity(day.weatherCode) > categorySeverity(modeCode) + 1 &&
+                precip < 2.5
+            ) {
+                // Daily spike without matching precip volume → trust hours.
+                code = modeCode
+            }
+        }
 
-        // Daily “most severe” only wins when precip is meaningful or it isn’t far worse.
-        if (dailySev > modeSev + 1 && day.precipSumMm < 2.5) {
-            return modeCode
-        }
-        if (dailySev > modeSev && day.precipSumMm < 1.2 &&
-            modeCode in listOf(0, 1, 2, 3) + drizzleCodes
-        ) {
-            return modeCode
-        }
-        // Light total precip + severe daily rain code → prefer mode or softened.
-        if (day.weatherCode in heavyRainCodes && day.precipSumMm < 3.0) {
-            return if (modeSev <= categorySeverity(61)) modeCode else softenedDaily
-        }
-        return if (categorySeverity(softenedDaily) < dailySev) softenedDaily else modeCode
+        return softenForDayGlyph(code, precip, modeCode, samples)
     }
 
-    /** Downgrade heavy rain shower codes when the day’s rain amount is light. */
+    /**
+     * Hard caps so light days cannot show multi-streak rain glyphs.
+     * Drizzle WMO 51–57 stays drizzle; rain 61–67/80–82 only when precip supports it.
+     */
+    fun softenForDayGlyph(
+        code: Int,
+        precipSumMm: Double,
+        modeCode: Int? = null,
+        samples: List<HourForecast> = emptyList()
+    ): Int {
+        val sampleCodes = samples.map { it.weatherCode }
+        val hasSnow = (modeCode in snowCodes) || sampleCodes.any { it in snowCodes } ||
+            code in snowCodes
+        val hasStorm = (modeCode in stormCodes) || sampleCodes.any { it in stormCodes }
+
+        // Very light day (e.g. Rain 9% · 0.2 mm): Cloud or CloudDrizzle only.
+        if (precipSumMm < 1.0) {
+            return when {
+                hasSnow -> when {
+                    modeCode in snowCodes -> modeCode!!
+                    code in snowCodes -> code
+                    else -> 71
+                }
+                hasStorm && precipSumMm >= 0.8 -> modeCode?.takeIf { it in stormCodes } ?: 95
+                modeCode in dryOrCloudyCodes -> modeCode!!
+                modeCode in drizzleCodes -> modeCode!!
+                modeCode in listOf(45, 48) -> modeCode!!
+                code in dryOrCloudyCodes -> code
+                code in drizzleCodes -> code
+                // Was rain/shower/storm on a near-dry day:
+                precipSumMm < 0.25 -> 3 // essentially dry → cloudy
+                else -> 51 // light drizzle beads (not rain streaks)
+            }
+        }
+
+        // Moderate precip: still soften heavy shower codes; prefer drizzle over heavy rain.
+        return softenSeverePrecipCode(code, precipSumMm)
+    }
+
+    private fun dominantHourlyCode(samples: List<HourForecast>): Int? {
+        if (samples.isEmpty()) return null
+        return samples
+            .groupingBy { it.weatherCode }
+            .eachCount()
+            // Prefer common codes; on ties prefer the *milder* category (avoid one rain hour winning).
+            .maxWithOrNull(compareBy({ it.value }, { -categorySeverity(it.key) }))
+            ?.key
+    }
+
+    /** Downgrade rain/shower codes when the day’s rain amount is light. */
     fun softenSeverePrecipCode(code: Int, precipSumMm: Double): Int = when {
         code in heavyRainCodes && precipSumMm < 1.0 -> 51 // drizzle
         code in heavyRainCodes && precipSumMm < 3.0 -> 61 // slight rain
+        code in allRainCodes && precipSumMm < 1.0 -> 51
         code in listOf(63, 81) && precipSumMm < 1.5 -> 51
+        code in listOf(61, 80) && precipSumMm < 1.2 -> 51
         else -> code
     }
 
@@ -108,7 +169,9 @@ object WeatherMapping {
         71, 73, 75, 77, 85, 86 ->
             if (isBlizzard(code, windKmh)) WeatherFeel.Blizzard else WeatherFeel.Snow
         95, 96, 99 -> WeatherFeel.Storm
-        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> WeatherFeel.Rain
+        // Drizzle keeps a cloudy sky feel; rain showers own the Rain atmosphere.
+        51, 53, 55, 56, 57 -> WeatherFeel.Cloudy
+        61, 63, 65, 66, 67, 80, 81, 82 -> WeatherFeel.Rain
         else -> WeatherFeel.Cloudy
     }
 
@@ -297,7 +360,8 @@ object WeatherMapping {
      */
     fun atmosphereForDay(day: DayForecast, isToday: Boolean, isDayNow: Boolean): AtmosphereState {
         val isDay = if (isToday) isDayNow else true
-        return atmosphereFor(day.weatherCode, isDay, day.windMaxKmh)
+        // Match day glyphs: hourly majority + light-precip softener, not daily “most severe”.
+        return atmosphereFor(representativeDayCode(day), isDay, day.windMaxKmh)
     }
 
     fun precipModeFor(code: Int, feel: WeatherFeel, windKmh: Double = 0.0): PrecipMode = when {
@@ -306,7 +370,8 @@ object WeatherMapping {
         // Freezing rain / sleet-ish → lighter mix
         code in listOf(66, 67) -> PrecipMode.Mixed
         feel == WeatherFeel.Snow || code in snowCodes -> PrecipMode.Snow
-        feel == WeatherFeel.Rain || code in listOf(51, 53, 55, 56, 57, 61, 63, 65, 80, 81, 82) ->
+        // True rain only (61+). Drizzle 51–57: glyph beads only, no streak field.
+        feel == WeatherFeel.Rain || code in listOf(61, 63, 65, 80, 81, 82) ->
             PrecipMode.Rain
         else -> PrecipMode.None
     }
@@ -336,7 +401,11 @@ object WeatherMapping {
     ): AtmosphereState {
         val wind = (windKmh / 45.0).toFloat().coerceIn(0.08f, 1f)
         val density = cloudDensityFor(weatherCode, state.feel, state.heavyClouds)
-        val mode = precipModeFor(weatherCode, state.feel, windKmh)
+        var mode = precipModeFor(weatherCode, state.feel, windKmh)
+        // Trace precip (< ~1 mm) should not fill the sky with rain streaks.
+        if (mode == PrecipMode.Rain && precipMm < 1.0) {
+            mode = PrecipMode.None
+        }
         if (mode == PrecipMode.None) {
             return state.copy(
                 precipMode = PrecipMode.None,

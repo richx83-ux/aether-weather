@@ -23,7 +23,7 @@ enum class WeatherFeel {
 }
 
 enum class WeatherIcon {
-    Sun, Partly, Cloud, Rain, Storm, Snow, Fog, Moon
+    Sun, Partly, Cloud, CloudDrizzle, Rain, Storm, Snow, Fog, Moon
 }
 
 enum class PrecipMode {
