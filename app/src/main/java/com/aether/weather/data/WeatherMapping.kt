@@ -198,7 +198,8 @@ object WeatherMapping {
             palette = AtmospherePalette.Cruising,
             feel = feel,
             icon = WeatherIcon.Sun,
-            lightInk = true,
+            // Bright cruising blue: dark slate chrome (white ink washes out).
+            lightInk = false,
             dimSky = false,
             heavyClouds = false,
             warmSun = false,

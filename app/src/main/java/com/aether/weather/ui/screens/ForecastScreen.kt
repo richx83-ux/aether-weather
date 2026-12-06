@@ -232,7 +232,8 @@ fun ForecastScreen(
                                             icon = WeatherMapping.iconForDay(day, true),
                                             tint = colors.primary,
                                             size = 26.dp,
-                                            style = WeatherGlyphStyle.Colored
+                                            style = WeatherGlyphStyle.Colored,
+                                            onDarkSky = colors.onDarkSky
                                         )
                                         Text(
                                             formatTemp(day.tempMaxC, unit),

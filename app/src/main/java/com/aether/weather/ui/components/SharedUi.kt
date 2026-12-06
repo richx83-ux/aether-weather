@@ -36,8 +36,6 @@ import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.atmosphere.settledSnowDraw
 import com.aether.weather.ui.atmosphere.snowShelf
-import com.aether.weather.ui.theme.Glass
-import com.aether.weather.ui.theme.GlassBorder
 import com.aether.weather.ui.theme.Ink
 import com.aether.weather.util.formatPrecip
 import com.aether.weather.util.formatTemp
@@ -50,7 +48,9 @@ data class InkColors(
     val glass: Color,
     val glassBorder: Color,
     val ctaBg: Color,
-    val ctaFg: Color
+    val ctaFg: Color,
+    /** Atmosphere is dark (night / storm) — use light neon glyphs. */
+    val onDarkSky: Boolean
 )
 
 fun inkColors(lightInk: Boolean): InkColors = if (lightInk) {
@@ -61,17 +61,20 @@ fun inkColors(lightInk: Boolean): InkColors = if (lightInk) {
         glass = Color(0x29FFFFFF),
         glassBorder = Color(0x47FFFFFF),
         ctaBg = Color(0xF2FFFFFF),
-        ctaFg = Color(0xFF2A3A6A)
+        ctaFg = Color(0xFF2A3A6A),
+        onDarkSky = true
     )
 } else {
     InkColors(
         primary = Ink,
         soft = Color(0xB81A2233),
         muted = Color(0x8C1A2233),
-        glass = Glass,
-        glassBorder = GlassBorder,
+        // Slightly denser day glass so slate chrome holds over bright sky wash.
+        glass = Color(0x66FFFFFF),
+        glassBorder = Color(0x8CFFFFFF),
         ctaBg = Ink,
-        ctaFg = Color.White
+        ctaFg = Color.White,
+        onDarkSky = false
     )
 }
 
@@ -160,7 +163,12 @@ fun HourRowItem(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            WeatherGlyph(icon, colors.primary, size = 20.dp)
+            WeatherGlyph(
+                icon = icon,
+                tint = colors.primary,
+                size = 20.dp,
+                onDarkSky = colors.onDarkSky
+            )
             Spacer(Modifier.width(6.dp))
             Text(label, color = colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }

@@ -309,7 +309,8 @@ private fun LandingDayPage(
                         icon = WeatherMapping.iconFor(weather.current.weatherCode, weather.current.isDay),
                         tint = colors.primary,
                         size = 46.dp,
-                        style = WeatherGlyphStyle.Colored
+                        style = WeatherGlyphStyle.Colored,
+                        onDarkSky = colors.onDarkSky
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -357,7 +358,8 @@ private fun LandingDayPage(
                         ),
                         tint = colors.primary,
                         size = 46.dp,
-                        style = WeatherGlyphStyle.Colored
+                        style = WeatherGlyphStyle.Colored,
+                        onDarkSky = colors.onDarkSky
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(

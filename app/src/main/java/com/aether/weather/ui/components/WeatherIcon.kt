@@ -18,16 +18,15 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class WeatherGlyphStyle {
-    /** Uniform neon outline in ink tint — hourly / compact rows. */
+    /** Uniform outline in ink tint — hourly / compact rows. */
     Simple,
-    /** Larger neon multi-colour set — landing hero + 10-day cells. */
+    /** Larger multi-colour set — landing hero + 10-day cells. */
     Colored
 }
 
 /**
  * Aether weather glyphs — neon line-art, modular cloud + overlays.
- * Style cues inspired by minimal neon sheets; geometry is distinct
- * (4-lobe curved cloud, dotted rays, vertical precip dots, own bolt).
+ * Adaptive contrast: slate/ink on bright day skies, light neon on night.
  */
 @Composable
 fun WeatherGlyph(
@@ -35,14 +34,36 @@ fun WeatherGlyph(
     tint: Color,
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
-    style: WeatherGlyphStyle = WeatherGlyphStyle.Simple
+    style: WeatherGlyphStyle = WeatherGlyphStyle.Simple,
+    /** True when atmosphere uses light ink (dark sky / night). */
+    onDarkSky: Boolean = false
 ) {
     val colored = style == WeatherGlyphStyle.Colored
     Canvas(modifier = modifier.size(size)) {
         val s = this.size.minDimension
         val strokeW = s * if (colored) 0.085f else 0.078f
         val stroke = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val palette = if (colored) NeonPalette.colored() else NeonPalette.mono(tint)
+        val palette = when {
+            colored && onDarkSky -> NeonPalette.night()
+            colored -> NeonPalette.day()
+            else -> NeonPalette.mono(tint)
+        }
+        // Soft dark understroke on bright skies so thin lines stay readable
+        // against washed cloud / blue (not a simple alpha bump on the main stroke).
+        if (!onDarkSky) {
+            val halo = Stroke(
+                width = strokeW * 1.85f,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            val haloPalette = NeonPalette(
+                cloud = Color(0x66202838),
+                warm = Color(0x66301808),
+                precip = Color(0x66142848),
+                accent = Color(0x66202838)
+            )
+            drawAetherGlyph(icon, s, halo, haloPalette)
+        }
         drawAetherGlyph(icon, s, stroke, palette)
     }
 }
@@ -55,11 +76,21 @@ private data class NeonPalette(
 ) {
     companion object {
         fun mono(tint: Color) = NeonPalette(tint, tint, tint, tint)
-        fun colored() = NeonPalette(
+
+        /** Night / dark sky — light neon. */
+        fun night() = NeonPalette(
             cloud = Color(0xFFF4F7FF),
             warm = Color(0xFFFFC857),
             precip = Color(0xFF6EC6FF),
             accent = Color(0xFFB8C4E8)
+        )
+
+        /** Day / bright sky — slate ink + deeper accents (readable on blue/white wash). */
+        fun day() = NeonPalette(
+            cloud = Color(0xFF1E2A3C),
+            warm = Color(0xFFC47800),
+            precip = Color(0xFF1F5F9A),
+            accent = Color(0xFF3D4F66)
         )
     }
 }
