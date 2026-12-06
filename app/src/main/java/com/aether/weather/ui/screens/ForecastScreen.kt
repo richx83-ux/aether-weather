@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.size
@@ -22,7 +21,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -70,11 +68,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun ForecastScreen(
     state: AetherUiState,
-    onBack: () -> Unit,
     onRefresh: () -> Unit,
     onSettings: () -> Unit,
     onSelectDay: (Int) -> Unit,
-    /** Tap TODAY cell / Today control → landing Now (not day-0 forecast). */
+    /** NOW cell / double-tap day → landing Now (not day-0 forecast). */
     onTodayToNow: () -> Unit
 ) {
     val colors = inkColors(state.atmosphere.lightInk)
@@ -131,26 +128,7 @@ fun ForecastScreen(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.glass)
-                    .border(1.dp, colors.glassBorder, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onTodayToNow)
-                    .padding(horizontal = 11.dp, vertical = 8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back to Now",
-                        tint = colors.primary,
-                        modifier = Modifier.height(14.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Now", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Column(Modifier.weight(1f)) {
                 Text(weather.placeName, color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     "Next 10 days · ${tempSuffix(unit)}",
@@ -213,8 +191,15 @@ fun ForecastScreen(
                                                 else androidx.compose.ui.graphics.Color.Transparent,
                                                 RoundedCornerShape(12.dp)
                                             )
-                                            .clickable {
-                                                if (isToday) onTodayToNow() else onSelectDay(index)
+                                            .pointerInput(index, isToday) {
+                                                detectTapGestures(
+                                                    onTap = {
+                                                        // NOW cell remains a single-tap home exit.
+                                                        if (isToday) onTodayToNow()
+                                                        else onSelectDay(index)
+                                                    },
+                                                    onDoubleTap = { onTodayToNow() }
+                                                )
                                             }
                                             .padding(vertical = 7.dp, horizontal = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
