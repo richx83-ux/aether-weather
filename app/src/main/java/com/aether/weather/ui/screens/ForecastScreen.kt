@@ -89,6 +89,15 @@ fun ForecastScreen(
     val unit = state.settings.tempUnit
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Hoisted to Box scope so the toast overlay sibling can read/write it.
+        var confirmToast by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(confirmToast) {
+            if (confirmToast != null) {
+                delay(1600)
+                confirmToast = null
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -123,20 +132,12 @@ fun ForecastScreen(
 
             var dayFocusEpoch by remember { mutableIntStateOf(0) }
             var dayFocusIndex by remember { mutableIntStateOf(selectedIndex) }
-            var confirmToast by remember { mutableStateOf<String?>(null) }
 
             // One-way: ViewModel selection → pager page. Never pager → selection.
             LaunchedEffect(selectedIndex, days.size) {
                 if (pagerState.currentPage != selectedIndex) {
                     Log.d(NAV_TAG, "pager follow selection=$selectedIndex (was ${pagerState.currentPage})")
                     pagerState.scrollToPage(selectedIndex)
-                }
-            }
-
-            LaunchedEffect(confirmToast) {
-                if (confirmToast != null) {
-                    delay(1600)
-                    confirmToast = null
                 }
             }
 
