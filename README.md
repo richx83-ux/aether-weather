@@ -17,7 +17,7 @@ Minimum requirements: Android Studio Ladybug+ (or equivalent with AGP 8.7), JDK 
 
 ## Features (v1)
 
-- **Landing** — animated atmosphere for the current condition, temp / symbol / condition, Feels · Wind · H/L · Rain, Updated + icon refresh, next 12 hours, CTA to 10-day. Day header chevrons + swipe between Now and each forecast day.
+- **Landing** — animated atmosphere for the current condition, temp / symbol / condition, Feels · Wind · H/L · Rain, Updated + icon refresh, next 12 hours. Day header chevrons + swipe between Now and each forecast day; tap **Now** (center label) to open the 10-day forecast.
 - **Forecast** — next 10 days in a 2×5 grid; tap or swipe for hour-by-hour + day metrics; sky shifts to that day’s feel.
 - **Settings** — location Auto / Fixed (place search), °C / °F (wind km/h ↔ mph), **Background** live preview (Clear / Cloudy / Fog / Rain / Snow / Blizzard / Storm × Day / Night). Optional **Flash torch with lightning** (default off, persisted) pulses the phone torch with Storm bolts when hardware + CAMERA permission allow; hidden if the device has no flash. Preview is session-only; closing Settings returns to **condition-linked** atmosphere from the current / selected forecast day. No persistent mood override.
 - Offline last-good cache + banner; empty error + Try again.
