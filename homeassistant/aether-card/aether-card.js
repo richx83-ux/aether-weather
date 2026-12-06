@@ -507,7 +507,15 @@ class AetherWeatherCard extends HTMLElement {
     const stateObj = hass?.states?.[entity];
 
     if (!stateObj) {
-      this._content.innerHTML = `<div class="warn">Entity not found: ${entity}</div>`;
+      const available = Object.keys(hass?.states || {})
+        .filter((id) => id.startsWith("weather."))
+        .sort();
+      const list = available.length
+        ? `<p>Available weather entities:</p><ul>${available
+            .map((id) => `<li><code>${id}</code></li>`)
+            .join("")}</ul><p>Set <code>entity:</code> in the card config to one of these.</p>`
+        : `<p>No <code>weather.*</code> entities found. Add a weather integration first (e.g. Open-Meteo, Met.no) under <strong>Settings → Devices &amp; services</strong>.</p>`;
+      this._content.innerHTML = `<div class="warn"><p>Entity not found: <code>${entity}</code></p>${list}</div>`;
       return;
     }
 
