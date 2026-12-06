@@ -39,45 +39,58 @@ object WeatherMapping {
     fun conditionLabelForDay(day: DayForecast, isDay: Boolean = true): String =
         conditionLabel(representativeDayCode(day), isDay, day.windMaxKmh)
 
+    private fun isPrecipWet(code: Int): Boolean =
+        code in drizzleCodes || code in allRainCodes
+
     /**
      * Representative WMO code for day glyphs / day atmosphere.
      *
      * Rules (in order):
-     * 1. Prefer daytime hourly majority over daily “most severe”.
-     * 2. If precip sum < ~1 mm → never rain/heavy-rain (Cloud or drizzle only).
-     * 3. Dry/cloudy/drizzle hourly majority wins even when daily code is rain.
+     * 1. Prefer hourly majority (full day hours match the hour list; daytime if only those exist).
+     * 2. If hours are majority rain/drizzle/showers → keep wet glyph (don’t over-soften to Partly).
+     * 3. Light-precip soften only when precip is truly light AND hours aren’t majority wet.
      */
     fun representativeDayCode(day: DayForecast): Int {
         val precip = day.precipSumMm
-        val samples = day.hours.filter { it.isDay }.ifEmpty { day.hours }
-        val modeCode = dominantHourlyCode(samples)
+        // Prefer full-day hours so the overview matches the hour-by-hour list the user sees.
+        val samples = day.hours
+        val daytime = day.hours.filter { it.isDay }.ifEmpty { samples }
 
-        // Hourly majority is the default signal when present.
-        var code = modeCode ?: day.weatherCode
+        val wetSamples = samples.filter { isPrecipWet(it.weatherCode) }
+        val wetDaytime = daytime.filter { isPrecipWet(it.weatherCode) }
+        val wetMajority = when {
+            daytime.isNotEmpty() && wetDaytime.size * 2 >= daytime.size -> true
+            samples.isNotEmpty() && wetSamples.size * 2 >= samples.size -> true
+            // Plurality wet across the day (e.g. 9 drizzle vs 8 partly) — still a wet day.
+            wetSamples.isNotEmpty() &&
+                (dominantHourlyCode(samples)?.let { isPrecipWet(it) } == true) -> true
+            else -> false
+        }
 
-        if (samples.isNotEmpty() && modeCode != null) {
-            val dryishCount = samples.count { hour ->
-                val c = hour.weatherCode
-                c in dryOrCloudyCodes || c in drizzleCodes || c in listOf(45, 48)
-            }
-            val dryishMajority = dryishCount * 2 >= samples.size
-            // Mostly cloudy/clear/drizzle daytime → keep that, ignore severe daily.
-            if (dryishMajority) {
-                code = modeCode
-            } else if (categorySeverity(day.weatherCode) > categorySeverity(modeCode) + 1 &&
-                precip < 2.5
-            ) {
-                // Daily spike without matching precip volume → trust hours.
-                code = modeCode
+        val modeCode = when {
+            wetMajority && wetDaytime.isNotEmpty() ->
+                dominantHourlyCode(wetDaytime) ?: dominantHourlyCode(wetSamples)
+            wetMajority && wetSamples.isNotEmpty() ->
+                dominantHourlyCode(wetSamples)
+            else ->
+                dominantHourlyCode(daytime.ifEmpty { samples })
+        } ?: day.weatherCode
+
+        if (wetMajority) {
+            // Hours are wet: keep drizzle/rain. Only nudge extreme heavy codes on tiny totals.
+            return when {
+                modeCode in heavyRainCodes && precip < 0.8 -> 61
+                else -> modeCode
             }
         }
 
-        return softenForDayGlyph(code, precip, modeCode, samples)
+        // Dry/cloudy majority — soft-cap severe daily codes when precip is light.
+        return softenForDayGlyph(modeCode, precip, modeCode, daytime.ifEmpty { samples })
     }
 
     /**
-     * Hard caps so light days cannot show multi-streak rain glyphs.
-     * Drizzle WMO 51–57 stays drizzle; rain 61–67/80–82 only when precip supports it.
+     * Hard caps so light *dryish* days cannot show multi-streak rain glyphs.
+     * Not applied when hourly majority is already rain/drizzle/showers.
      */
     fun softenForDayGlyph(
         code: Int,
@@ -86,11 +99,17 @@ object WeatherMapping {
         samples: List<HourForecast> = emptyList()
     ): Int {
         val sampleCodes = samples.map { it.weatherCode }
+        val wetMajority = sampleCodes.isNotEmpty() &&
+            sampleCodes.count { isPrecipWet(it) } * 2 >= sampleCodes.size
+        if (wetMajority) {
+            return modeCode?.takeIf { isPrecipWet(it) } ?: code
+        }
+
         val hasSnow = (modeCode in snowCodes) || sampleCodes.any { it in snowCodes } ||
             code in snowCodes
         val hasStorm = (modeCode in stormCodes) || sampleCodes.any { it in stormCodes }
 
-        // Very light day (e.g. Rain 9% · 0.2 mm): Cloud or CloudDrizzle only.
+        // Very light day (e.g. Rain 9% · 0.2 mm) and hours not wet-majority.
         if (precipSumMm < 1.0) {
             return when {
                 hasSnow -> when {
@@ -100,17 +119,14 @@ object WeatherMapping {
                 }
                 hasStorm && precipSumMm >= 0.8 -> modeCode?.takeIf { it in stormCodes } ?: 95
                 modeCode in dryOrCloudyCodes -> modeCode!!
-                modeCode in drizzleCodes -> modeCode!!
                 modeCode in listOf(45, 48) -> modeCode!!
-                code in dryOrCloudyCodes -> code
-                code in drizzleCodes -> code
-                // Was rain/shower/storm on a near-dry day:
-                precipSumMm < 0.25 -> 3 // essentially dry → cloudy
-                else -> 51 // light drizzle beads (not rain streaks)
+                // Trace wet code on a near-dry day with dryish hours:
+                precipSumMm < 0.25 -> 3
+                modeCode in drizzleCodes || code in drizzleCodes -> 51
+                else -> 51
             }
         }
 
-        // Moderate precip: still soften heavy shower codes; prefer drizzle over heavy rain.
         return softenSeverePrecipCode(code, precipSumMm)
     }
 
@@ -119,7 +135,8 @@ object WeatherMapping {
         return samples
             .groupingBy { it.weatherCode }
             .eachCount()
-            // Prefer common codes; on ties prefer the *milder* category (avoid one rain hour winning).
+            // Prefer common codes; on ties prefer the *milder* category among dry,
+            // but when comparing wet codes the caller already narrowed the sample set.
             .maxWithOrNull(compareBy({ it.value }, { -categorySeverity(it.key) }))
             ?.key
     }

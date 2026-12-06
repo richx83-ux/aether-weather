@@ -34,3 +34,36 @@ fun formatUpdated(epochMillis: Long): String {
     val m = cal.get(java.util.Calendar.MINUTE)
     return "Updated %d:%02d".format(h, m)
 }
+
+/** Day banner label, e.g. `Wed 9th Dec` or `Today · 6th Dec`. */
+fun formatDayBannerLabel(
+    dateIso: String,
+    weekdayShort: String,
+    dayOfMonth: Int,
+    isToday: Boolean,
+    locale: java.util.Locale = java.util.Locale.getDefault()
+): String {
+    val date = runCatching { java.time.LocalDate.parse(dateIso) }.getOrNull()
+    val month = date
+        ?.month
+        ?.getDisplayName(java.time.format.TextStyle.SHORT, locale)
+        ?.replace(".", "")
+        ?: ""
+    val ordinal = dayOfMonth.ordinalSuffix()
+    return if (isToday) {
+        "Today · $dayOfMonth$ordinal $month".trim()
+    } else {
+        "$weekdayShort $dayOfMonth$ordinal $month".trim()
+    }
+}
+
+fun Int.ordinalSuffix(): String {
+    val mod100 = this % 100
+    if (mod100 in 11..13) return "th"
+    return when (this % 10) {
+        1 -> "st"
+        2 -> "nd"
+        3 -> "rd"
+        else -> "th"
+    }
+}

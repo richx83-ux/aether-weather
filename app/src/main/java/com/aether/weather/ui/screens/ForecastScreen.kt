@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +56,7 @@ import com.aether.weather.ui.components.WeatherGlyph
 import com.aether.weather.ui.components.WeatherGlyphStyle
 import com.aether.weather.ui.components.inkColors
 import com.aether.weather.ui.theme.SelectFill
+import com.aether.weather.util.formatDayBannerLabel
 import com.aether.weather.util.formatPrecip
 import com.aether.weather.util.formatTemp
 import com.aether.weather.util.formatUpdated
@@ -165,7 +168,7 @@ fun ForecastScreen(
         GlassPanel(colors, Modifier.fillMaxWidth()) {
             Column {
                 Text(
-                    "NEXT 10 DAYS · TAP NOW TO GO HOME",
+                    "NEXT 10 DAYS · DOUBLE-TAP DAY TO GO HOME",
                     color = colors.muted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -260,6 +263,14 @@ fun ForecastScreen(
 
         val selectedLabel = days.getOrNull(pagerState.currentPage)
         val dayHeaderShelfId = remember { "forecast-day-header-${UUID.randomUUID()}" }
+        val bannerTitle = selectedLabel?.let { day ->
+            formatDayBannerLabel(
+                dateIso = day.dateIso,
+                weekdayShort = day.weekdayShort,
+                dayOfMonth = day.dayOfMonth,
+                isToday = pagerState.currentPage == 0
+            )
+        } ?: "Day"
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -279,11 +290,7 @@ fun ForecastScreen(
                 onClick = { goTo(pagerState.currentPage - 1) }
             )
             Text(
-                if (pagerState.currentPage == 0) {
-                    "Today · tap for Now"
-                } else {
-                    selectedLabel?.weekdayLong ?: "Day"
-                },
+                bannerTitle,
                 color = colors.primary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
@@ -291,7 +298,9 @@ fun ForecastScreen(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable(enabled = pagerState.currentPage == 0, onClick = onTodayToNow)
+                    .pointerInput(bannerTitle) {
+                        detectTapGestures(onDoubleTap = { onTodayToNow() })
+                    }
                     .padding(vertical = 6.dp)
             )
             ForecastChevron(
@@ -311,35 +320,51 @@ fun ForecastScreen(
             beyondViewportPageCount = 1
         ) { page ->
             val selected = days.getOrNull(page)
+            val pageTitle = selected?.let { day ->
+                formatDayBannerLabel(
+                    dateIso = day.dateIso,
+                    weekdayShort = day.weekdayShort,
+                    dayOfMonth = day.dayOfMonth,
+                    isToday = page == 0
+                )
+            } ?: "Day"
             GlassPanel(colors, Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            if (page == 0) "Today" else (selected?.weekdayLong ?: "Day"),
-                            color = colors.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            modifier = if (page == 0) {
-                                Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable(onClick = onTodayToNow)
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                            } else {
-                                Modifier
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(page) {
+                                detectTapGestures(onDoubleTap = { onTodayToNow() })
                             }
-                        )
-                        Text("Hour by hour", color = colors.muted, fontSize = 11.sp)
-                    }
-                    if (selected != null) {
-                        Spacer(Modifier.height(6.dp))
-                        MetricsLine(
-                            feels = formatTemp(selected.apparentMaxC, unit),
-                            wind = formatWind(selected.windMaxKmh, unit),
-                            hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
-                            rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
-                            colors = colors
-                        )
-                        Spacer(Modifier.height(6.dp))
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                pageTitle,
+                                color = colors.primary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                            Text(
+                                "Hour by hour · double-tap home",
+                                color = colors.muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (selected != null) {
+                            Spacer(Modifier.height(6.dp))
+                            MetricsLine(
+                                feels = formatTemp(selected.apparentMaxC, unit),
+                                wind = formatWind(selected.windMaxKmh, unit),
+                                hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
+                                rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
+                                colors = colors
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
                     }
                     LazyColumn {
                         items(selected?.hours.orEmpty()) { hour ->
