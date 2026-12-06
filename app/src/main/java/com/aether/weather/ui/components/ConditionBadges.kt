@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Small Aether line-art hints beside the hero temperature.
+ * Aether line-art hints beside the hero temperature (large, readable).
  * Coat: cold + windy. Umbrella: medium–high rain chance.
  */
 object ConditionBadgeRules {
@@ -44,7 +44,8 @@ fun ConditionBadges(
     precipProbability: Int,
     tint: Color,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 22.dp
+    /** Match hero weather glyph scale (~46.dp), not a tiny accent. */
+    iconSize: Dp = 44.dp
 ) {
     val coat = ConditionBadgeRules.showCoat(tempC, windKmh)
     val umbrella = ConditionBadgeRules.showUmbrella(precipProbability)
@@ -52,7 +53,7 @@ fun ConditionBadges(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (coat) {
@@ -74,7 +75,8 @@ private fun ConditionGlyph(
 ) {
     Canvas(modifier = Modifier.size(size)) {
         val s = this.size.minDimension
-        val stroke = Stroke(width = s * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // Slightly thinner relative stroke so large icons stay crisp, not chunky.
+        val stroke = Stroke(width = s * 0.07f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (kind) {
             ConditionGlyphKind.Coat -> drawCoat(s, stroke, tint)
             ConditionGlyphKind.Umbrella -> drawUmbrella(s, stroke, tint)
