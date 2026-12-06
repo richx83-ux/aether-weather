@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,10 +44,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aether.weather.data.DayForecast
+import com.aether.weather.data.TempUnit
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
@@ -189,130 +195,72 @@ fun ForecastScreen(
             Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rootScroll)
-            ) {
-                GlassPanel(colors, Modifier.fillMaxWidth()) {
-                    Column {
-                        Text(
-                            "NEXT 10 DAYS · DOUBLE-TAP A DAY FOR HOURS · BACK FOR NOW",
-                            color = colors.muted,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            for (row in 0 until 2) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    for (col in 0 until 5) {
-                                        val index = row * 5 + col
-                                        val day = days.getOrNull(index)
-                                        if (day == null) {
-                                            Spacer(Modifier.weight(1f))
-                                        } else {
-                                            val isToday = index == 0
-                                            val selected = index == selectedIndex
-                                            Column(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        if (selected || isToday) {
-                                                            SelectFill.copy(
-                                                                alpha = when {
-                                                                    isToday && !selected ->
-                                                                        if (state.atmosphere.lightInk) 0.16f else 0.28f
-                                                                    else ->
-                                                                        if (state.atmosphere.lightInk) 0.28f else 0.55f
-                                                                }
-                                                            )
-                                                        } else {
-                                                            androidx.compose.ui.graphics.Color.Transparent
-                                                        }
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (selected || isToday) colors.glassBorder
-                                                        else androidx.compose.ui.graphics.Color.Transparent,
-                                                        RoundedCornerShape(12.dp)
-                                                    )
-                                                    .combinedClickable(
-                                                        onClick = {
-                                                            Log.d(
-                                                                NAV_TAG,
-                                                                "grid click index=$index " +
-                                                                    "label=${day.weekdayShort} now=$isToday"
-                                                            )
-                                                            // Select only — never leave 10-day (incl. NOW).
-                                                            onSelectDay(index)
-                                                        },
-                                                        onDoubleClick = {
-                                                            Log.d(
-                                                                NAV_TAG,
-                                                                "grid double index=$index " +
-                                                                    "label=${day.weekdayShort} now=$isToday"
-                                                            )
-                                                            // Any day incl. NOW → that day's hours, stay on forecast.
-                                                            focusDay(index, "grid-double")
-                                                        }
-                                                    )
-                                                    .padding(vertical = 7.dp, horizontal = 2.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
-                                            ) {
-                                                Text(
-                                                    if (isToday) "NOW" else day.weekdayShort.uppercase(),
-                                                    color = colors.muted,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = if (isToday) {
-                                                        FontWeight.Bold
-                                                    } else {
-                                                        FontWeight.Normal
-                                                    }
+            // Day grid is intentionally OUTSIDE verticalScroll — nested scroll
+            // cancels Compose double-tap recognition on the cells.
+            GlassPanel(colors, Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        "NEXT 10 DAYS · DOUBLE-TAP A DAY FOR HOURS · BACK FOR NOW",
+                        color = colors.muted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (row in 0 until 2) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                for (col in 0 until 5) {
+                                    val index = row * 5 + col
+                                    val day = days.getOrNull(index)
+                                    if (day == null) {
+                                        Spacer(Modifier.weight(1f))
+                                    } else {
+                                        ForecastDayCell(
+                                            index = index,
+                                            day = day,
+                                            isToday = index == 0,
+                                            selected = index == selectedIndex,
+                                            lightInk = state.atmosphere.lightInk,
+                                            colors = colors,
+                                            unit = unit,
+                                            modifier = Modifier.weight(1f),
+                                            onSelect = { i ->
+                                                Log.d(
+                                                    NAV_TAG,
+                                                    "grid click index=$i label=${day.weekdayShort} " +
+                                                        "now=${i == 0}"
                                                 )
-                                                Text(
-                                                    "${day.dayOfMonth}",
-                                                    color = colors.primary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 15.sp
+                                                onSelectDay(i)
+                                            },
+                                            onDoubleTap = { i ->
+                                                Log.d(
+                                                    NAV_TAG,
+                                                    "grid double index=$i label=${day.weekdayShort} " +
+                                                        "now=${i == 0}"
                                                 )
-                                                WeatherGlyph(
-                                                    icon = WeatherMapping.iconForDay(day, true),
-                                                    tint = colors.primary,
-                                                    size = 26.dp,
-                                                    style = WeatherGlyphStyle.Colored,
-                                                    onDarkSky = colors.onDarkSky
-                                                )
-                                                Text(
-                                                    formatTemp(day.tempMaxC, unit),
-                                                    color = colors.primary,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                                Text(
-                                                    "${day.precipProbability}%",
-                                                    color = colors.muted,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
+                                                focusDay(i, "grid-double")
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rootScroll)
+            ) {
                 val selectedDay = days.getOrNull(selectedIndex)
                 val dayHeaderShelfId = remember { "forecast-day-header-${UUID.randomUUID()}" }
                 val bannerTitle = selectedDay?.let { day ->
@@ -462,6 +410,115 @@ fun ForecastScreen(
                 )
             }
         }
+    }
+}
+
+/**
+ * One 10-day cell. Uses [combinedClickable] with an explicit [onDoubleClick].
+ * Lives outside the forecast [verticalScroll] so the parent scroll gesture
+ * cannot cancel double-tap recognition. A short same-cell tap window is a
+ * backup if the platform swallows the foundation double-click (logs both paths).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ForecastDayCell(
+    index: Int,
+    day: DayForecast,
+    isToday: Boolean,
+    selected: Boolean,
+    lightInk: Boolean,
+    colors: InkColors,
+    unit: TempUnit,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit,
+    onDoubleTap: (Int) -> Unit
+) {
+    val interactionSource = remember(index) { MutableInteractionSource() }
+    val doubleTapTimeoutMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var lastSelectUptimeMs by remember(index) { mutableLongStateOf(0L) }
+
+    fun handleSelect() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val gap = now - lastSelectUptimeMs
+        lastSelectUptimeMs = now
+        // Backup path: two selects within double-tap timeout on the same cell
+        // (fires only when foundation onDoubleClick did not consume the pair).
+        if (gap in 1 until doubleTapTimeoutMs) {
+            Log.d(NAV_TAG, "grid double-fallback index=$index gapMs=$gap")
+            lastSelectUptimeMs = 0L
+            onDoubleTap(index)
+        } else {
+            onSelect(index)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 96.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected || isToday) {
+                    SelectFill.copy(
+                        alpha = when {
+                            isToday && !selected -> if (lightInk) 0.16f else 0.28f
+                            else -> if (lightInk) 0.28f else 0.55f
+                        }
+                    )
+                } else {
+                    androidx.compose.ui.graphics.Color.Transparent
+                }
+            )
+            .border(
+                1.dp,
+                if (selected || isToday) colors.glassBorder
+                else androidx.compose.ui.graphics.Color.Transparent,
+                RoundedCornerShape(12.dp)
+            )
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = { handleSelect() },
+                onDoubleClick = {
+                    lastSelectUptimeMs = 0L
+                    onDoubleTap(index)
+                }
+            )
+            .padding(vertical = 7.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            if (isToday) "NOW" else day.weekdayShort.uppercase(),
+            color = colors.muted,
+            fontSize = 9.sp,
+            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+        )
+        Text(
+            "${day.dayOfMonth}",
+            color = colors.primary,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp
+        )
+        WeatherGlyph(
+            icon = WeatherMapping.iconForDay(day, true),
+            tint = colors.primary,
+            size = 26.dp,
+            style = WeatherGlyphStyle.Colored,
+            onDarkSky = colors.onDarkSky
+        )
+        Text(
+            formatTemp(day.tempMaxC, unit),
+            color = colors.primary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "${day.precipProbability}%",
+            color = colors.muted,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
