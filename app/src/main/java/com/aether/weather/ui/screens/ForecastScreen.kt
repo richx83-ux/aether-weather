@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,13 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aether.weather.data.DayForecast
-import com.aether.weather.data.TempUnit
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
@@ -149,7 +145,8 @@ fun ForecastScreen(
                 Log.d(
                     NAV_TAG,
                     "focusDay source=$source target=$target ($label) " +
-                        "vmSelected=${state.selectedDayIndex} pager=${pagerState.currentPage}"
+                        "vmSelected=${state.selectedDayIndex} pager=${pagerState.currentPage} " +
+                        "epoch=$dayFocusEpoch"
                 )
                 dayFocusIndex = target
                 dayFocusEpoch += 1
@@ -159,11 +156,18 @@ fun ForecastScreen(
                     if (pagerState.currentPage != target) {
                         pagerState.animateScrollToPage(target)
                     }
-                    // Do not scroll the body to max — that used to hide the pinned
-                    // settings/refresh chrome. Keep scroll near top so header stays put.
-                    if (rootScroll.value > 0) {
-                        rootScroll.animateScrollTo(0, animationSpec = tween(200))
+                    // Header/settings are pinned above this scroll, so scrolling the
+                    // detail column to max brings the hour panel on-screen safely.
+                    kotlinx.coroutines.yield()
+                    val destination = rootScroll.maxValue
+                    Log.d(NAV_TAG, "scrollToDetail max=$destination value=${rootScroll.value}")
+                    if (destination > 0) {
+                        rootScroll.animateScrollTo(destination, animationSpec = tween(280))
                     }
+                    Log.d(
+                        NAV_TAG,
+                        "focusDay done target=$target pager=${pagerState.currentPage}/${pagerState.settledPage}"
+                    )
                 }
             }
 
@@ -198,7 +202,7 @@ fun ForecastScreen(
             GlassPanel(colors, Modifier.fillMaxWidth()) {
                 Column {
                         Text(
-                            "NEXT 10 DAYS · RE-TAP DAY FOR HOURS · BACK FOR NOW",
+                            "NEXT 10 DAYS · TAP A DAY FOR HOURS · BACK FOR NOW",
                             color = colors.muted,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -217,32 +221,117 @@ fun ForecastScreen(
                                         if (day == null) {
                                             Spacer(Modifier.weight(1f))
                                         } else {
-                                            ForecastDayCell(
-                                                index = index,
-                                                day = day,
-                                                isToday = index == 0,
-                                                selected = index == selectedIndex,
-                                                lightInk = state.atmosphere.lightInk,
-                                                colors = colors,
-                                                unit = unit,
-                                                modifier = Modifier.weight(1f),
-                                                onSelect = { i ->
-                                                    Log.d(
-                                                        NAV_TAG,
-                                                        "grid click index=$i label=${day.weekdayShort} " +
-                                                            "now=${i == 0} selected=false"
+                                            val isToday = index == 0
+                                            val selected = index == selectedIndex
+                                            // Proven Pixel path (eeb4c/376861e): plain clickable
+                                            // fires; pointerInput onTap/onDoubleTap also kept.
+                                            // Every activation → focusDay (incl. NOW). No home.
+                                            fun activate(source: String) {
+                                                Log.d(
+                                                    NAV_TAG,
+                                                    "grid click index=$index " +
+                                                        "label=${day.weekdayShort} now=$isToday " +
+                                                        "selected=$selected source=$source"
+                                                )
+                                                focusDay(index, source)
+                                            }
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 96.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(
+                                                        if (selected || isToday) {
+                                                            SelectFill.copy(
+                                                                alpha = when {
+                                                                    isToday && !selected ->
+                                                                        if (state.atmosphere.lightInk) {
+                                                                            0.16f
+                                                                        } else {
+                                                                            0.28f
+                                                                        }
+                                                                    else ->
+                                                                        if (state.atmosphere.lightInk) {
+                                                                            0.28f
+                                                                        } else {
+                                                                            0.55f
+                                                                        }
+                                                                }
+                                                            )
+                                                        } else {
+                                                            androidx.compose.ui.graphics.Color.Transparent
+                                                        }
                                                     )
-                                                    onSelectDay(i)
-                                                },
-                                                onFocus = { i, source ->
-                                                    Log.d(
-                                                        NAV_TAG,
-                                                        "grid focus index=$i label=${day.weekdayShort} " +
-                                                            "now=${i == 0} source=$source"
+                                                    .border(
+                                                        1.dp,
+                                                        if (selected || isToday) {
+                                                            colors.glassBorder
+                                                        } else {
+                                                            androidx.compose.ui.graphics.Color.Transparent
+                                                        },
+                                                        RoundedCornerShape(12.dp)
                                                     )
-                                                    focusDay(i, source)
-                                                }
-                                            )
+                                                    // Pixel-proven path (376861e): combinedClickable
+                                                    // without onDoubleClick so onClick is immediate.
+                                                    // Every tap/long-press → focusDay (incl. NOW).
+                                                    .combinedClickable(
+                                                        onClick = {
+                                                            activate(
+                                                                if (selected) {
+                                                                    "grid-reselect"
+                                                                } else {
+                                                                    "grid-click"
+                                                                }
+                                                            )
+                                                        },
+                                                        onLongClick = {
+                                                            activate("grid-long")
+                                                        }
+                                                    )
+                                                    .padding(vertical = 7.dp, horizontal = 2.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(
+                                                    if (isToday) {
+                                                        "NOW"
+                                                    } else {
+                                                        day.weekdayShort.uppercase()
+                                                    },
+                                                    color = colors.muted,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = if (isToday) {
+                                                        FontWeight.Bold
+                                                    } else {
+                                                        FontWeight.Normal
+                                                    }
+                                                )
+                                                Text(
+                                                    "${day.dayOfMonth}",
+                                                    color = colors.primary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp
+                                                )
+                                                WeatherGlyph(
+                                                    icon = WeatherMapping.iconForDay(day, true),
+                                                    tint = colors.primary,
+                                                    size = 26.dp,
+                                                    style = WeatherGlyphStyle.Colored,
+                                                    onDarkSky = colors.onDarkSky
+                                                )
+                                                Text(
+                                                    formatTemp(day.tempMaxC, unit),
+                                                    color = colors.primary,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    "${day.precipProbability}%",
+                                                    color = colors.muted,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -408,103 +497,6 @@ fun ForecastScreen(
                 )
             }
         }
-    }
-}
-
-/**
- * One 10-day cell. Primary open gesture is reliable and scroll-safe:
- * - first tap → select
- * - re-tap while already selected → [onFocus] / focusDay (hours)
- * - long-press → focusDay
- * Does not register onDoubleClick (that delays onClick on many devices).
- * Stays on forecast for every cell including NOW.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ForecastDayCell(
-    index: Int,
-    day: DayForecast,
-    isToday: Boolean,
-    selected: Boolean,
-    lightInk: Boolean,
-    colors: InkColors,
-    unit: TempUnit,
-    modifier: Modifier = Modifier,
-    onSelect: (Int) -> Unit,
-    onFocus: (Int, String) -> Unit
-) {
-    val interactionSource = remember(index) { MutableInteractionSource() }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 96.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (selected || isToday) {
-                    SelectFill.copy(
-                        alpha = when {
-                            isToday && !selected -> if (lightInk) 0.16f else 0.28f
-                            else -> if (lightInk) 0.28f else 0.55f
-                        }
-                    )
-                } else {
-                    androidx.compose.ui.graphics.Color.Transparent
-                }
-            )
-            .border(
-                1.dp,
-                if (selected || isToday) colors.glassBorder
-                else androidx.compose.ui.graphics.Color.Transparent,
-                RoundedCornerShape(12.dp)
-            )
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    if (selected) {
-                        onFocus(index, "grid-reselect")
-                    } else {
-                        onSelect(index)
-                    }
-                },
-                onLongClick = { onFocus(index, "grid-long") }
-            )
-            .padding(vertical = 7.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            if (isToday) "NOW" else day.weekdayShort.uppercase(),
-            color = colors.muted,
-            fontSize = 9.sp,
-            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
-        )
-        Text(
-            "${day.dayOfMonth}",
-            color = colors.primary,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp
-        )
-        WeatherGlyph(
-            icon = WeatherMapping.iconForDay(day, true),
-            tint = colors.primary,
-            size = 26.dp,
-            style = WeatherGlyphStyle.Colored,
-            onDarkSky = colors.onDarkSky
-        )
-        Text(
-            formatTemp(day.tempMaxC, unit),
-            color = colors.primary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            "${day.precipProbability}%",
-            color = colors.muted,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 
