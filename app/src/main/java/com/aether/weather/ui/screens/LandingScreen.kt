@@ -57,6 +57,7 @@ import com.aether.weather.ui.components.MetricsLine
 import com.aether.weather.ui.components.StatusBanner
 import com.aether.weather.ui.components.TopActionRow
 import com.aether.weather.ui.components.WeatherGlyph
+import com.aether.weather.ui.components.WeatherGlyphStyle
 import com.aether.weather.ui.components.inkColors
 import com.aether.weather.util.formatPrecip
 import com.aether.weather.util.formatTemp
@@ -305,9 +306,10 @@ private fun LandingDayPage(
             if (day == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WeatherGlyph(
-                        WeatherMapping.iconFor(weather.current.weatherCode, weather.current.isDay),
-                        colors.primary,
-                        size = 34.dp
+                        icon = WeatherMapping.iconFor(weather.current.weatherCode, weather.current.isDay),
+                        tint = colors.primary,
+                        size = 46.dp,
+                        style = WeatherGlyphStyle.Colored
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -349,12 +351,13 @@ private fun LandingDayPage(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WeatherGlyph(
-                        WeatherMapping.iconFor(
+                        icon = WeatherMapping.iconFor(
                             day.weatherCode,
                             isDay = focusedDayIndex != 0 || weather.current.isDay
                         ),
-                        colors.primary,
-                        size = 34.dp
+                        tint = colors.primary,
+                        size = 46.dp,
+                        style = WeatherGlyphStyle.Colored
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(

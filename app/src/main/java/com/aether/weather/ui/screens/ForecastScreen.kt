@@ -51,6 +51,7 @@ import com.aether.weather.ui.components.MetricsLine
 import com.aether.weather.ui.components.StatusBanner
 import com.aether.weather.ui.components.TopActionRow
 import com.aether.weather.ui.components.WeatherGlyph
+import com.aether.weather.ui.components.WeatherGlyphStyle
 import com.aether.weather.ui.components.inkColors
 import com.aether.weather.ui.theme.SelectFill
 import com.aether.weather.util.formatPrecip
@@ -213,9 +214,10 @@ fun ForecastScreen(
                                             fontSize = 15.sp
                                         )
                                         WeatherGlyph(
-                                            WeatherMapping.iconFor(day.weatherCode, true),
-                                            colors.primary,
-                                            size = 22.dp
+                                            icon = WeatherMapping.iconFor(day.weatherCode, true),
+                                            tint = colors.primary,
+                                            size = 26.dp,
+                                            style = WeatherGlyphStyle.Colored
                                         )
                                         Text(
                                             formatTemp(day.tempMaxC, unit),
