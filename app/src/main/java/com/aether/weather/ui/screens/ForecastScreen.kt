@@ -191,11 +191,11 @@ fun ForecastScreen(
                                                 else androidx.compose.ui.graphics.Color.Transparent,
                                                 RoundedCornerShape(12.dp)
                                             )
-                                            .pointerInput(index, isToday) {
+                                            .pointerInput(index, isToday, selected) {
                                                 detectTapGestures(
                                                     onTap = {
-                                                        // NOW cell remains a single-tap home exit.
-                                                        if (isToday) onTodayToNow()
+                                                        // Already selected (incl. NOW) → home; else select.
+                                                        if (selected || isToday) onTodayToNow()
                                                         else onSelectDay(index)
                                                     },
                                                     onDoubleTap = { onTodayToNow() }
