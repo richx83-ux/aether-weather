@@ -46,17 +46,30 @@ app/src/main/java/com/aether/weather/
   ui/screens/    Landing, Forecast, Settings
   ui/components/ Glass panels, icons, shared chrome
 
-homeassistant/aether-card/   Lovelace custom card (HACS-friendly)
-  aether-card.js             Card entry (ES module)
-  src/                       Weather mapping + Canvas atmosphere
-  demo/                      Browser demo with mock hass
+homeassistant/aether-card/   Lovelace card **source** + demo
+dist/aether-card.js          Marketplace / HACS install artifact
+hacs.json                    Dashboard plugin manifest (filename: aether-card.js)
 ```
 
 ## Home Assistant
 
-Aether ships a **custom Lovelace card** (not an integration/add-on). Install from [`homeassistant/aether-card/`](homeassistant/aether-card/README.md):
+Aether ships a **Dashboard (Lovelace) custom card** — not an integration or add-on.
+
+### Marketplace / HACS install
+
+1. Add custom repository `https://github.com/richx83-ux/aether-weather` as type **Dashboard** (plugin).
+2. Install a version/branch that contains `dist/aether-card.js` and root `hacs.json` (not an Android-only branch).
+3. Reload the browser, then add the card:
 
 ```yaml
 type: custom:aether-weather-card
 entity: weather.home
 ```
+
+Marketplace only looks for the card JS in **`dist/`**, the **repo root**, or **release assets** — not under `homeassistant/`. That is why the built file is published at [`dist/aether-card.js`](dist/aether-card.js).
+
+### Manual install
+
+Copy `dist/aether-card.js` to `config/www/aether-card.js`, add a Lovelace resource `/local/aether-card.js` (JavaScript module), then use the YAML above.
+
+Card source and a mock demo live under [`homeassistant/aether-card/`](homeassistant/aether-card/README.md).
