@@ -1,5 +1,6 @@
 package com.aether.weather.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +76,9 @@ fun ForecastScreen(
     onSettings: () -> Unit,
     onSelectDay: (Int) -> Unit,
     /** Tap TODAY cell / Today control → landing Now (not day-0 forecast). */
-    onTodayToNow: () -> Unit
+    onTodayToNow: () -> Unit,
+    /** Re-tap an already-selected non-NOW day → Landing focused on that day. */
+    onOpenLandingDay: (Int) -> Unit
 ) {
     val colors = inkColors(state.atmosphere.lightInk)
     val weather = state.weather
@@ -168,7 +171,7 @@ fun ForecastScreen(
         GlassPanel(colors, Modifier.fillMaxWidth()) {
             Column {
                 Text(
-                    "NEXT 10 DAYS · DOUBLE-TAP DAY TO GO HOME",
+                    "NEXT 10 DAYS · RE-TAP DAY FOR LANDING · NOW / ← NOW HOME",
                     color = colors.muted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -214,7 +217,29 @@ fun ForecastScreen(
                                                 RoundedCornerShape(12.dp)
                                             )
                                             .clickable {
-                                                if (isToday) onTodayToNow() else onSelectDay(index)
+                                                // Plain clickable (fires on Pixel). NOW → live
+                                                // Landing Now. First tap other day → select on
+                                                // Forecast; re-tap selected → Landing that day.
+                                                when {
+                                                    isToday -> {
+                                                        Log.d("AetherNav", "grid NOW → returnToNow")
+                                                        onTodayToNow()
+                                                    }
+                                                    selected -> {
+                                                        Log.d(
+                                                            "AetherNav",
+                                                            "grid reselect → openLandingDay($index)"
+                                                        )
+                                                        onOpenLandingDay(index)
+                                                    }
+                                                    else -> {
+                                                        Log.d(
+                                                            "AetherNav",
+                                                            "grid select → selectDay($index)"
+                                                        )
+                                                        onSelectDay(index)
+                                                    }
+                                                }
                                             }
                                             .padding(vertical = 7.dp, horizontal = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally

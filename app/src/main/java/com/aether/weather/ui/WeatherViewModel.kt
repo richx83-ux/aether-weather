@@ -146,6 +146,27 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     /** Leave 10-day and restore landing on live Now (not a focused calendar day). */
     fun openLanding() = returnToNow()
 
+    /**
+     * Leave 10-day Forecast and show Landing focused on calendar day [index]
+     * (grid index 1:1 with `days[]`). Landing pager page = index + 1
+     * (page 0 remains live Now / null focus).
+     */
+    fun openLandingDay(index: Int) {
+        _state.update {
+            val weather = it.weather
+            val safe = index.coerceIn(0, ((weather?.days?.size ?: 1) - 1).coerceAtLeast(0))
+            android.util.Log.d(
+                "AetherNav",
+                "ViewModel.openLandingDay($safe) wasScreen=${it.screen} wasFocus=${it.focusedDayIndex}"
+            )
+            it.copy(
+                screen = AetherScreen.Landing,
+                focusedDayIndex = safe,
+                atmosphere = resolveAtmosphere(weather, safe)
+            )
+        }
+    }
+
     /** Today / Now: landing screen with focusedDayIndex = null. */
     fun returnToNow() {
         _state.update {

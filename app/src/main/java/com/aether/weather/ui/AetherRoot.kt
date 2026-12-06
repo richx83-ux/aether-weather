@@ -71,7 +71,8 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                     onRefresh = { viewModel.refresh(force = true) },
                     onSettings = viewModel::openSettings,
                     onSelectDay = viewModel::selectDay,
-                    onTodayToNow = viewModel::returnToNow
+                    onTodayToNow = viewModel::returnToNow,
+                    onOpenLandingDay = viewModel::openLandingDay
                 )
             }
 
