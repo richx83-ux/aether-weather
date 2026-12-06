@@ -70,7 +70,9 @@ fun ForecastScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onSettings: () -> Unit,
-    onSelectDay: (Int) -> Unit
+    onSelectDay: (Int) -> Unit,
+    /** Tap TODAY cell / Today control → landing Now (not day-0 forecast). */
+    onTodayToNow: () -> Unit
 ) {
     val colors = inkColors(state.atmosphere.lightInk)
     val weather = state.weather
@@ -131,18 +133,18 @@ fun ForecastScreen(
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.glass)
                     .border(1.dp, colors.glassBorder, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onBack)
+                    .clickable(onClick = onTodayToNow)
                     .padding(horizontal = 11.dp, vertical = 8.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        null,
+                        contentDescription = "Back to Now",
                         tint = colors.primary,
                         modifier = Modifier.height(14.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Today", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Now", color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -163,7 +165,7 @@ fun ForecastScreen(
         GlassPanel(colors, Modifier.fillMaxWidth()) {
             Column {
                 Text(
-                    "NEXT 10 DAYS · RAIN % · SWIPE OR TAP",
+                    "NEXT 10 DAYS · TAP NOW TO GO HOME",
                     color = colors.muted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -182,15 +184,21 @@ fun ForecastScreen(
                                 if (day == null) {
                                     Spacer(Modifier.weight(1f))
                                 } else {
+                                    val isToday = index == 0
                                     val selected = index == state.selectedDayIndex
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(
-                                                if (selected) {
+                                                if (selected || isToday) {
                                                     SelectFill.copy(
-                                                        alpha = if (state.atmosphere.lightInk) 0.28f else 0.55f
+                                                        alpha = when {
+                                                            isToday && !selected ->
+                                                                if (state.atmosphere.lightInk) 0.16f else 0.28f
+                                                            else ->
+                                                                if (state.atmosphere.lightInk) 0.28f else 0.55f
+                                                        }
                                                     )
                                                 } else {
                                                     androidx.compose.ui.graphics.Color.Transparent
@@ -198,15 +206,22 @@ fun ForecastScreen(
                                             )
                                             .border(
                                                 1.dp,
-                                                if (selected) colors.glassBorder
+                                                if (selected || isToday) colors.glassBorder
                                                 else androidx.compose.ui.graphics.Color.Transparent,
                                                 RoundedCornerShape(12.dp)
                                             )
-                                            .clickable { onSelectDay(index) }
+                                            .clickable {
+                                                if (isToday) onTodayToNow() else onSelectDay(index)
+                                            }
                                             .padding(vertical = 7.dp, horizontal = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Text(day.weekdayShort.uppercase(), color = colors.muted, fontSize = 9.sp)
+                                        Text(
+                                            if (isToday) "NOW" else day.weekdayShort.uppercase(),
+                                            color = colors.muted,
+                                            fontSize = 9.sp,
+                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                        )
                                         Text(
                                             "${day.dayOfMonth}",
                                             color = colors.primary,
@@ -214,7 +229,7 @@ fun ForecastScreen(
                                             fontSize = 15.sp
                                         )
                                         WeatherGlyph(
-                                            icon = WeatherMapping.iconFor(day.weatherCode, true),
+                                            icon = WeatherMapping.iconForDay(day, true),
                                             tint = colors.primary,
                                             size = 26.dp,
                                             style = WeatherGlyphStyle.Colored
@@ -263,12 +278,20 @@ fun ForecastScreen(
                 onClick = { goTo(pagerState.currentPage - 1) }
             )
             Text(
-                selectedLabel?.weekdayLong ?: "Day",
+                if (pagerState.currentPage == 0) {
+                    "Today · tap for Now"
+                } else {
+                    selectedLabel?.weekdayLong ?: "Day"
+                },
                 color = colors.primary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = pagerState.currentPage == 0, onClick = onTodayToNow)
+                    .padding(vertical = 6.dp)
             )
             ForecastChevron(
                 enabled = pagerState.currentPage < days.lastIndex,
@@ -291,10 +314,18 @@ fun ForecastScreen(
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            selected?.weekdayLong ?: "Day",
+                            if (page == 0) "Today" else (selected?.weekdayLong ?: "Day"),
                             color = colors.primary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            fontSize = 15.sp,
+                            modifier = if (page == 0) {
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onTodayToNow)
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            } else {
+                                Modifier
+                            }
                         )
                         Text("Hour by hour", color = colors.muted, fontSize = 11.sp)
                     }

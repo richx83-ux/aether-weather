@@ -58,10 +58,11 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                 )
                 AetherScreen.Forecast -> ForecastScreen(
                     state = state,
-                    onBack = viewModel::openLanding,
+                    onBack = viewModel::returnToNow,
                     onRefresh = { viewModel.refresh(force = true) },
                     onSettings = viewModel::openSettings,
-                    onSelectDay = viewModel::selectDay
+                    onSelectDay = viewModel::selectDay,
+                    onTodayToNow = viewModel::returnToNow
                 )
             }
 

@@ -143,12 +143,16 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun openLanding() {
+    /** Leave 10-day and restore landing on live Now (not a focused calendar day). */
+    fun openLanding() = returnToNow()
+
+    /** Today / Now: landing screen with focusedDayIndex = null. */
+    fun returnToNow() {
         _state.update {
-            // Keep focused day when returning, or stay on Now if null
             it.copy(
                 screen = AetherScreen.Landing,
-                atmosphere = resolveAtmosphere(it.weather, it.focusedDayIndex)
+                focusedDayIndex = null,
+                atmosphere = resolveAtmosphere(it.weather, null)
             )
         }
     }

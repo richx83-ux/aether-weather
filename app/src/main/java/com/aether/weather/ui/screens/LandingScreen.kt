@@ -351,8 +351,8 @@ private fun LandingDayPage(
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     WeatherGlyph(
-                        icon = WeatherMapping.iconFor(
-                            day.weatherCode,
+                        icon = WeatherMapping.iconForDay(
+                            day,
                             isDay = focusedDayIndex != 0 || weather.current.isDay
                         ),
                         tint = colors.primary,
@@ -369,8 +369,8 @@ private fun LandingDayPage(
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
-                            WeatherMapping.conditionLabel(
-                                day.weatherCode,
+                            WeatherMapping.conditionLabelForDay(
+                                day,
                                 isDay = focusedDayIndex != 0 || weather.current.isDay
                             ),
                             color = colors.primary,

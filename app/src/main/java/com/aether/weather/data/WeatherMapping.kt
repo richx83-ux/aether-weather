@@ -5,15 +5,85 @@ object WeatherMapping {
     private val snowCodes = listOf(71, 73, 75, 77, 85, 86)
     private val heavySnowCodes = listOf(75, 86)
 
+    private val drizzleCodes = listOf(51, 53, 55, 56, 57)
+    private val rainCodes = listOf(61, 63, 66, 80, 81)
+    private val heavyRainCodes = listOf(65, 67, 82)
+
     fun iconFor(code: Int, isDay: Boolean): WeatherIcon = when (code) {
         0 -> if (isDay) WeatherIcon.Sun else WeatherIcon.Moon
         1, 2 -> if (isDay) WeatherIcon.Partly else WeatherIcon.Cloud
         3 -> WeatherIcon.Cloud
         45, 48 -> WeatherIcon.Fog
-        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> WeatherIcon.Rain
+        // Drizzle reads closer to cloudy/light precip than heavy rain.
+        in drizzleCodes -> WeatherIcon.Cloud
+        in rainCodes -> WeatherIcon.Rain
+        in heavyRainCodes -> WeatherIcon.Rain
         71, 73, 75, 77, 85, 86 -> WeatherIcon.Snow
         95, 96, 99 -> WeatherIcon.Storm
         else -> if (isDay) WeatherIcon.Cloud else WeatherIcon.Moon
+    }
+
+    /**
+     * Day-grid / day-summary glyph: Open-Meteo daily weather_code is the *most severe*
+     * condition of the day, which overstates rain on mostly-cloudy + drizzle days.
+     * Prefer the dominant hourly condition (daytime hours), softened by precip sum.
+     */
+    fun iconForDay(day: DayForecast, isDay: Boolean = true): WeatherIcon =
+        iconFor(representativeDayCode(day), isDay)
+
+    fun conditionLabelForDay(day: DayForecast, isDay: Boolean = true): String =
+        conditionLabel(representativeDayCode(day), isDay, day.windMaxKmh)
+
+    fun representativeDayCode(day: DayForecast): Int {
+        val softenedDaily = softenSeverePrecipCode(day.weatherCode, day.precipSumMm)
+        val samples = day.hours.filter { it.isDay }.ifEmpty { day.hours }
+        if (samples.isEmpty()) return softenedDaily
+
+        val modeCode = samples
+            .groupingBy { it.weatherCode }
+            .eachCount()
+            .maxWithOrNull(compareBy({ it.value }, { -categorySeverity(it.key) }))
+            ?.key
+            ?: softenedDaily
+
+        val modeSev = categorySeverity(modeCode)
+        val dailySev = categorySeverity(day.weatherCode)
+
+        // Daily “most severe” only wins when precip is meaningful or it isn’t far worse.
+        if (dailySev > modeSev + 1 && day.precipSumMm < 2.5) {
+            return modeCode
+        }
+        if (dailySev > modeSev && day.precipSumMm < 1.2 &&
+            modeCode in listOf(0, 1, 2, 3) + drizzleCodes
+        ) {
+            return modeCode
+        }
+        // Light total precip + severe daily rain code → prefer mode or softened.
+        if (day.weatherCode in heavyRainCodes && day.precipSumMm < 3.0) {
+            return if (modeSev <= categorySeverity(61)) modeCode else softenedDaily
+        }
+        return if (categorySeverity(softenedDaily) < dailySev) softenedDaily else modeCode
+    }
+
+    /** Downgrade heavy rain shower codes when the day’s rain amount is light. */
+    fun softenSeverePrecipCode(code: Int, precipSumMm: Double): Int = when {
+        code in heavyRainCodes && precipSumMm < 1.0 -> 51 // drizzle
+        code in heavyRainCodes && precipSumMm < 3.0 -> 61 // slight rain
+        code in listOf(63, 81) && precipSumMm < 1.5 -> 51
+        else -> code
+    }
+
+    private fun categorySeverity(code: Int): Int = when (code) {
+        0 -> 0
+        1, 2 -> 1
+        3 -> 2
+        45, 48 -> 3
+        in drizzleCodes -> 4
+        in rainCodes -> 6
+        in heavyRainCodes -> 8
+        in snowCodes -> 7
+        95, 96, 99 -> 9
+        else -> 2
     }
 
     fun conditionLabel(code: Int, isDay: Boolean, windKmh: Double = 0.0): String = when {
