@@ -1,10 +1,11 @@
 package com.aether.weather.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,13 +14,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -27,13 +33,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -64,6 +72,8 @@ import java.util.UUID
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+private const val NAV_TAG = "AetherNav"
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ForecastScreen(
@@ -71,7 +81,7 @@ fun ForecastScreen(
     onRefresh: () -> Unit,
     onSettings: () -> Unit,
     onSelectDay: (Int) -> Unit,
-    /** NOW cell / double-tap day → landing Now (not day-0 forecast). */
+    /** NOW grid cell only → landing Now. */
     onTodayToNow: () -> Unit
 ) {
     val colors = inkColors(state.atmosphere.lightInk)
@@ -106,6 +116,12 @@ fun ForecastScreen(
             pageCount = { days.size.coerceAtLeast(1) }
         )
         val scope = rememberCoroutineScope()
+        val rootScroll = rememberScrollState()
+
+        // Bumps even when the same day is already selected so hour list / detail re-focus.
+        var dayFocusEpoch by remember { mutableIntStateOf(0) }
+        var dayFocusIndex by remember { mutableIntStateOf(state.selectedDayIndex) }
+
         LaunchedEffect(state.selectedDayIndex, days.size) {
             val target = state.selectedDayIndex.coerceIn(0, (days.size - 1).coerceAtLeast(0))
             if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
@@ -117,129 +133,167 @@ fun ForecastScreen(
                 .distinctUntilChanged()
                 .collect { onSelectDay(it) }
         }
+
         fun goTo(page: Int) {
             val target = page.coerceIn(0, (days.size - 1).coerceAtLeast(0))
             scope.launch { pagerState.animateScrollToPage(target) }
             onSelectDay(target)
         }
 
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(weather.placeName, color = colors.primary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(
-                    "Next 10 days · ${tempSuffix(unit)}",
-                    color = colors.muted,
-                    fontSize = 11.sp
-                )
+        /**
+         * Always lands on [index]'s full day view — even if already selected.
+         * Scrolls pager, scrolls the screen to the hour panel, resets the hour list.
+         */
+        fun focusDay(index: Int, source: String) {
+            val target = index.coerceIn(0, (days.size - 1).coerceAtLeast(0))
+            Log.d(
+                NAV_TAG,
+                "focusDay source=$source target=$target selected=${state.selectedDayIndex} " +
+                    "pager=${pagerState.currentPage} epoch=$dayFocusEpoch"
+            )
+            dayFocusIndex = target
+            dayFocusEpoch += 1
+            onSelectDay(target)
+            scope.launch {
+                if (pagerState.currentPage != target) {
+                    pagerState.animateScrollToPage(target)
+                }
+                // Let layout settle so maxValue reflects the day panel below the grid.
+                kotlinx.coroutines.yield()
+                val destination = rootScroll.maxValue
+                Log.d(NAV_TAG, "scrollToDetail max=$destination value=${rootScroll.value}")
+                if (destination > 0) {
+                    rootScroll.animateScrollTo(destination, animationSpec = tween(280))
+                }
             }
-            TopActionRow(colors, state.refreshing, onRefresh, onSettings)
         }
 
-        Spacer(Modifier.height(8.dp))
-        Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
-        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rootScroll)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        weather.placeName,
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        "Next 10 days · ${tempSuffix(unit)}",
+                        color = colors.muted,
+                        fontSize = 11.sp
+                    )
+                }
+                TopActionRow(colors, state.refreshing, onRefresh, onSettings)
+            }
 
-        GlassPanel(colors, Modifier.fillMaxWidth()) {
-            Column {
-                Text(
-                    "NEXT 10 DAYS · TAP NOW CELL TO GO HOME",
-                    color = colors.muted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (row in 0 until 2) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            for (col in 0 until 5) {
-                                val index = row * 5 + col
-                                val day = days.getOrNull(index)
-                                if (day == null) {
-                                    Spacer(Modifier.weight(1f))
-                                } else {
-                                    val isToday = index == 0
-                                    val selected = index == state.selectedDayIndex
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (selected || isToday) {
-                                                    SelectFill.copy(
-                                                        alpha = when {
-                                                            isToday && !selected ->
-                                                                if (state.atmosphere.lightInk) 0.16f else 0.28f
-                                                            else ->
-                                                                if (state.atmosphere.lightInk) 0.28f else 0.55f
-                                                        }
-                                                    )
-                                                } else {
-                                                    androidx.compose.ui.graphics.Color.Transparent
-                                                }
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (selected || isToday) colors.glassBorder
-                                                else androidx.compose.ui.graphics.Color.Transparent,
-                                                RoundedCornerShape(12.dp)
-                                            )
-                                            .pointerInput(index, isToday) {
-                                                detectTapGestures(
-                                                    onTap = {
-                                                        // NOW cell → landing. Other days → that day's full view.
-                                                        if (isToday) onTodayToNow()
-                                                        else goTo(index)
-                                                    },
-                                                    // Must register onDoubleTap or Compose won't emit a double-tap.
-                                                    // Same destinations as single-tap (never home for non-NOW).
-                                                    onDoubleTap = {
-                                                        if (isToday) onTodayToNow()
-                                                        else goTo(index)
+            Spacer(Modifier.height(8.dp))
+            Text(formatUpdated(weather.fetchedAtMillis), color = colors.muted, fontSize = 11.sp)
+            Spacer(Modifier.height(10.dp))
+
+            GlassPanel(colors, Modifier.fillMaxWidth()) {
+                Column {
+                    Text(
+                        "NEXT 10 DAYS · TAP NOW CELL TO GO HOME",
+                        color = colors.muted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (row in 0 until 2) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                for (col in 0 until 5) {
+                                    val index = row * 5 + col
+                                    val day = days.getOrNull(index)
+                                    if (day == null) {
+                                        Spacer(Modifier.weight(1f))
+                                    } else {
+                                        val isToday = index == 0
+                                        val selected = index == state.selectedDayIndex
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (selected || isToday) {
+                                                        SelectFill.copy(
+                                                            alpha = when {
+                                                                isToday && !selected ->
+                                                                    if (state.atmosphere.lightInk) 0.16f else 0.28f
+                                                                else ->
+                                                                    if (state.atmosphere.lightInk) 0.28f else 0.55f
+                                                            }
+                                                        )
+                                                    } else {
+                                                        androidx.compose.ui.graphics.Color.Transparent
                                                     }
                                                 )
-                                            }
-                                            .padding(vertical = 7.dp, horizontal = 2.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            if (isToday) "NOW" else day.weekdayShort.uppercase(),
-                                            color = colors.muted,
-                                            fontSize = 9.sp,
-                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                        Text(
-                                            "${day.dayOfMonth}",
-                                            color = colors.primary,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp
-                                        )
-                                        WeatherGlyph(
-                                            icon = WeatherMapping.iconForDay(day, true),
-                                            tint = colors.primary,
-                                            size = 26.dp,
-                                            style = WeatherGlyphStyle.Colored,
-                                            onDarkSky = colors.onDarkSky
-                                        )
-                                        Text(
-                                            formatTemp(day.tempMaxC, unit),
-                                            color = colors.primary,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            "${day.precipProbability}%",
-                                            color = colors.muted,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                                .border(
+                                                    1.dp,
+                                                    if (selected || isToday) colors.glassBorder
+                                                    else androidx.compose.ui.graphics.Color.Transparent,
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        Log.d(NAV_TAG, "grid click index=$index now=$isToday")
+                                                        if (isToday) onTodayToNow()
+                                                        else focusDay(index, "grid-click")
+                                                    },
+                                                    onDoubleClick = {
+                                                        Log.d(NAV_TAG, "grid double index=$index now=$isToday")
+                                                        if (isToday) onTodayToNow()
+                                                        else focusDay(index, "grid-double")
+                                                    }
+                                                )
+                                                .padding(vertical = 7.dp, horizontal = 2.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                if (isToday) "NOW" else day.weekdayShort.uppercase(),
+                                                color = colors.muted,
+                                                fontSize = 9.sp,
+                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                            Text(
+                                                "${day.dayOfMonth}",
+                                                color = colors.primary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp
+                                            )
+                                            WeatherGlyph(
+                                                icon = WeatherMapping.iconForDay(day, true),
+                                                tint = colors.primary,
+                                                size = 26.dp,
+                                                style = WeatherGlyphStyle.Colored,
+                                                onDarkSky = colors.onDarkSky
+                                            )
+                                            Text(
+                                                formatTemp(day.tempMaxC, unit),
+                                                color = colors.primary,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                "${day.precipProbability}%",
+                                                color = colors.muted,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -247,115 +301,132 @@ fun ForecastScreen(
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
-        val selectedLabel = days.getOrNull(pagerState.currentPage)
-        val dayHeaderShelfId = remember { "forecast-day-header-${UUID.randomUUID()}" }
-        val bannerTitle = selectedLabel?.let { day ->
-            formatDayBannerLabel(
-                dateIso = day.dateIso,
-                weekdayShort = day.weekdayShort,
-                dayOfMonth = day.dayOfMonth,
-                isToday = pagerState.currentPage == 0
-            )
-        } ?: "Day"
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .snowShelf(dayHeaderShelfId)
-                .settledSnowDraw(dayHeaderShelfId)
-                .clip(RoundedCornerShape(14.dp))
-                .background(colors.glass)
-                .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ForecastChevron(
-                enabled = pagerState.currentPage > 0,
-                colors = colors,
-                icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = "Previous day",
-                onClick = { goTo(pagerState.currentPage - 1) }
-            )
-            Text(
-                bannerTitle,
-                color = colors.primary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .pointerInput(pagerState.currentPage) {
-                        // Stay on / re-assert this day's full view (not home).
-                        val page = pagerState.currentPage
-                        detectTapGestures(
-                            onTap = { goTo(page) },
-                            onDoubleTap = { goTo(page) }
-                        )
-                    }
-                    .padding(vertical = 6.dp)
-            )
-            ForecastChevron(
-                enabled = pagerState.currentPage < days.lastIndex,
-                colors = colors,
-                icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Next day",
-                onClick = { goTo(pagerState.currentPage + 1) }
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            beyondViewportPageCount = 1
-        ) { page ->
-            val selected = days.getOrNull(page)
-            val pageTitle = selected?.let { day ->
+            val selectedLabel = days.getOrNull(pagerState.currentPage)
+            val dayHeaderShelfId = remember { "forecast-day-header-${UUID.randomUUID()}" }
+            val bannerTitle = selectedLabel?.let { day ->
                 formatDayBannerLabel(
                     dateIso = day.dateIso,
                     weekdayShort = day.weekdayShort,
                     dayOfMonth = day.dayOfMonth,
-                    isToday = page == 0
+                    isToday = pagerState.currentPage == 0
                 )
             } ?: "Day"
-            GlassPanel(colors, Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            pageTitle,
-                            color = colors.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .snowShelf(dayHeaderShelfId)
+                    .settledSnowDraw(dayHeaderShelfId)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.glass)
+                    .border(1.dp, colors.glassBorder, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ForecastChevron(
+                    enabled = pagerState.currentPage > 0,
+                    colors = colors,
+                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                    contentDescription = "Previous day",
+                    onClick = { goTo(pagerState.currentPage - 1) }
+                )
+                Text(
+                    bannerTitle,
+                    color = colors.primary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .combinedClickable(
+                            onClick = {
+                                Log.d(NAV_TAG, "banner click page=${pagerState.currentPage}")
+                                focusDay(pagerState.currentPage, "banner-click")
+                            },
+                            onDoubleClick = {
+                                Log.d(NAV_TAG, "banner double page=${pagerState.currentPage}")
+                                focusDay(pagerState.currentPage, "banner-double")
+                            }
                         )
-                        Text("Hour by hour", color = colors.muted, fontSize = 11.sp)
+                        .padding(vertical = 6.dp)
+                )
+                ForecastChevron(
+                    enabled = pagerState.currentPage < days.lastIndex,
+                    colors = colors,
+                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Next day",
+                    onClick = { goTo(pagerState.currentPage + 1) }
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 420.dp)
+                    .height(480.dp),
+                beyondViewportPageCount = 1,
+                userScrollEnabled = true
+            ) { page ->
+                val selected = days.getOrNull(page)
+                val pageTitle = selected?.let { day ->
+                    formatDayBannerLabel(
+                        dateIso = day.dateIso,
+                        weekdayShort = day.weekdayShort,
+                        dayOfMonth = day.dayOfMonth,
+                        isToday = page == 0
+                    )
+                } ?: "Day"
+                val hourListState = rememberLazyListState()
+                LaunchedEffect(dayFocusEpoch, page) {
+                    if (page == dayFocusIndex) {
+                        Log.d(NAV_TAG, "hourList scrollToTop page=$page epoch=$dayFocusEpoch")
+                        hourListState.scrollToItem(0)
                     }
-                    if (selected != null) {
-                        Spacer(Modifier.height(6.dp))
-                        MetricsLine(
-                            feels = formatTemp(selected.apparentMaxC, unit),
-                            wind = formatWind(selected.windMaxKmh, unit),
-                            hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
-                            rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
-                            colors = colors
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    LazyColumn {
-                        items(selected?.hours.orEmpty()) { hour ->
-                            HourRowItem(hour, unit, colors)
+                }
+                GlassPanel(colors, Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                pageTitle,
+                                color = colors.primary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                            Text("Hour by hour", color = colors.muted, fontSize = 11.sp)
+                        }
+                        if (selected != null) {
+                            Spacer(Modifier.height(6.dp))
+                            MetricsLine(
+                                feels = formatTemp(selected.apparentMaxC, unit),
+                                wind = formatWind(selected.windMaxKmh, unit),
+                                hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
+                                rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
+                                colors = colors
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        LazyColumn(
+                            state = hourListState,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) {
+                            items(selected?.hours.orEmpty()) { hour ->
+                                HourRowItem(hour, unit, colors)
+                            }
                         }
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
