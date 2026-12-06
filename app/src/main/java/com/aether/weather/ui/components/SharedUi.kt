@@ -166,7 +166,8 @@ fun HourRowItem(
             WeatherGlyph(
                 icon = icon,
                 tint = colors.primary,
-                size = 20.dp,
+                size = 22.dp,
+                style = WeatherGlyphStyle.Simple,
                 onDarkSky = colors.onDarkSky
             )
             Spacer(Modifier.width(6.dp))
