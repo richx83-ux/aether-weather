@@ -45,4 +45,18 @@ app/src/main/java/com/aether/weather/
   ui/atmosphere/ Condition-linked sky + overlays
   ui/screens/    Landing, Forecast, Settings
   ui/components/ Glass panels, icons, shared chrome
+
+homeassistant/aether-card/   Lovelace custom card (HACS-friendly)
+  aether-card.js             Card entry (ES module)
+  src/                       Weather mapping + Canvas atmosphere
+  demo/                      Browser demo with mock hass
+```
+
+## Home Assistant
+
+Aether ships a **custom Lovelace card** (not an integration/add-on). Install from [`homeassistant/aether-card/`](homeassistant/aether-card/README.md):
+
+```yaml
+type: custom:aether-weather-card
+entity: weather.home
 ```
