@@ -53,23 +53,16 @@ hacs.json                    Dashboard plugin manifest (filename: aether-card.js
 
 ## Home Assistant
 
-Aether ships a **Dashboard (Lovelace) custom card** — not an integration or add-on.
+The Home Assistant card lives in a **separate Marketplace-ready repo**:
 
-### Marketplace / HACS install
+**https://github.com/richx83-ux/aether-homeassistant**
 
-1. Add custom repository `https://github.com/richx83-ux/aether-weather` as type **Dashboard** (plugin).
-2. Install a version/branch that contains `dist/aether-card.js` and root `hacs.json` (not an Android-only branch).
-3. Reload the browser, then add the card:
+1. Marketplace / HACS → add that repo as type **Dashboard**
+2. Download, reload the browser, then:
 
 ```yaml
 type: custom:aether-weather-card
 entity: weather.home
 ```
 
-Marketplace only looks for the card JS in **`dist/`**, the **repo root**, or **release assets** — not under `homeassistant/`. That is why the built file is published at [`dist/aether-card.js`](dist/aether-card.js).
-
-### Manual install
-
-Copy `dist/aether-card.js` to `config/www/aether-card.js`, add a Lovelace resource `/local/aether-card.js` (JavaScript module), then use the YAML above.
-
-Card source and a mock demo live under [`homeassistant/aether-card/`](homeassistant/aether-card/README.md).
+Card **source** for development still lives under [`homeassistant/aether-card/`](homeassistant/aether-card/README.md) in this Android monorepo; publish/bundle into `aether-homeassistant` for installs.

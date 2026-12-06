@@ -1,21 +1,15 @@
 # Aether Weather Card (source)
 
-Source for the Home Assistant **Dashboard** (Lovelace) card. The Marketplace-installable build lives at the **repository root**:
+Source for the Home Assistant **Dashboard** (Lovelace) card.
 
-```text
-dist/aether-card.js   ← what Marketplace / HACS installs
-hacs.json             ← filename: "aether-card.js"
-```
+**Install from the dedicated repo:** [richx83-ux/aether-homeassistant](https://github.com/richx83-ux/aether-homeassistant)
 
-Sources here (`src/`, `aether-card.js`) are bundled into `dist/` with:
+Bundle into that repo’s root / `dist/` with:
 
 ```bash
 npx esbuild homeassistant/aether-card/aether-card.js --bundle --format=esm --outfile=dist/aether-card.js
+# then copy dist/aether-card.js (+ hacs.json) into aether-homeassistant and push
 ```
-
-## Why not only this folder?
-
-Home Assistant Marketplace expects **one dashboard plugin per repository**, with the JS in `dist/` or the root (not an arbitrary subfolder path). This monorepo keeps Android + card sources together; `dist/aether-card.js` is the install artifact.
 
 ## Local demo
 
