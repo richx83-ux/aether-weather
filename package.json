@@ -1,6 +1,7 @@
 {
   "name": "aether-weather",
   "private": true,
+  "type": "module",
   "description": "Build scripts for the Home Assistant Aether card",
   "scripts": {
     "build:ha-card": "esbuild homeassistant/aether-card/aether-card.js --bundle --format=esm --outfile=dist/aether-card.js --legal-comments=none",
