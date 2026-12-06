@@ -194,10 +194,15 @@ fun ForecastScreen(
                                             .pointerInput(index, isToday) {
                                                 detectTapGestures(
                                                     onTap = {
-                                                        // Only the NOW cell returns home.
-                                                        // Any other day (selected or not) opens that day's full view.
+                                                        // NOW cell → landing. Other days → that day's full view.
                                                         if (isToday) onTodayToNow()
-                                                        else onSelectDay(index)
+                                                        else goTo(index)
+                                                    },
+                                                    // Must register onDoubleTap or Compose won't emit a double-tap.
+                                                    // Same destinations as single-tap (never home for non-NOW).
+                                                    onDoubleTap = {
+                                                        if (isToday) onTodayToNow()
+                                                        else goTo(index)
                                                     }
                                                 )
                                             }
@@ -283,6 +288,14 @@ fun ForecastScreen(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
+                    .pointerInput(pagerState.currentPage) {
+                        // Stay on / re-assert this day's full view (not home).
+                        val page = pagerState.currentPage
+                        detectTapGestures(
+                            onTap = { goTo(page) },
+                            onDoubleTap = { goTo(page) }
+                        )
+                    }
                     .padding(vertical = 6.dp)
             )
             ForecastChevron(
