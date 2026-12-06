@@ -146,7 +146,7 @@ fun ForecastScreen(
         GlassPanel(colors, Modifier.fillMaxWidth()) {
             Column {
                 Text(
-                    "NEXT 10 DAYS · DOUBLE-TAP DAY TO GO HOME",
+                    "NEXT 10 DAYS · TAP NOW CELL TO GO HOME",
                     color = colors.muted,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -191,14 +191,14 @@ fun ForecastScreen(
                                                 else androidx.compose.ui.graphics.Color.Transparent,
                                                 RoundedCornerShape(12.dp)
                                             )
-                                            .pointerInput(index, isToday, selected) {
+                                            .pointerInput(index, isToday) {
                                                 detectTapGestures(
                                                     onTap = {
-                                                        // Already selected (incl. NOW) → home; else select.
-                                                        if (selected || isToday) onTodayToNow()
+                                                        // Only the NOW cell returns home.
+                                                        // Any other day (selected or not) opens that day's full view.
+                                                        if (isToday) onTodayToNow()
                                                         else onSelectDay(index)
-                                                    },
-                                                    onDoubleTap = { onTodayToNow() }
+                                                    }
                                                 )
                                             }
                                             .padding(vertical = 7.dp, horizontal = 2.dp),
@@ -283,9 +283,6 @@ fun ForecastScreen(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .pointerInput(bannerTitle) {
-                        detectTapGestures(onDoubleTap = { onTodayToNow() })
-                    }
                     .padding(vertical = 6.dp)
             )
             ForecastChevron(
@@ -315,41 +312,29 @@ fun ForecastScreen(
             } ?: "Day"
             GlassPanel(colors, Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pointerInput(page) {
-                                detectTapGestures(onDoubleTap = { onTodayToNow() })
-                            }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                pageTitle,
-                                color = colors.primary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                            )
-                            Text(
-                                "Hour by hour · double-tap home",
-                                color = colors.muted,
-                                fontSize = 11.sp
-                            )
-                        }
-                        if (selected != null) {
-                            Spacer(Modifier.height(6.dp))
-                            MetricsLine(
-                                feels = formatTemp(selected.apparentMaxC, unit),
-                                wind = formatWind(selected.windMaxKmh, unit),
-                                hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
-                                rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
-                                colors = colors
-                            )
-                            Spacer(Modifier.height(6.dp))
-                        }
+                        Text(
+                            pageTitle,
+                            color = colors.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
+                        Text("Hour by hour", color = colors.muted, fontSize = 11.sp)
+                    }
+                    if (selected != null) {
+                        Spacer(Modifier.height(6.dp))
+                        MetricsLine(
+                            feels = formatTemp(selected.apparentMaxC, unit),
+                            wind = formatWind(selected.windMaxKmh, unit),
+                            hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
+                            rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
+                            colors = colors
+                        )
+                        Spacer(Modifier.height(6.dp))
                     }
                     LazyColumn {
                         items(selected?.hours.orEmpty()) { hour ->

@@ -82,34 +82,52 @@ private fun ConditionGlyph(
     }
 }
 
-/** Simple A-line coat silhouette — distinct neon outline, not emoji. */
+/**
+ * Readable winter jacket: notched collar, sleeves + cuffs, center front, buttons.
+ * Aether neon outline — distinct from emoji / filled icons.
+ */
 private fun DrawScope.drawCoat(s: Float, stroke: Stroke, color: Color) {
-    val path = Path().apply {
-        // Collar / shoulders
-        moveTo(s * 0.50f, s * 0.14f)
-        lineTo(s * 0.28f, s * 0.28f)
-        lineTo(s * 0.18f, s * 0.42f)
-        // Left hem
-        lineTo(s * 0.22f, s * 0.88f)
-        lineTo(s * 0.42f, s * 0.88f)
-        // Center slit
-        lineTo(s * 0.50f, s * 0.52f)
-        lineTo(s * 0.58f, s * 0.88f)
-        lineTo(s * 0.78f, s * 0.88f)
-        // Right side up
-        lineTo(s * 0.82f, s * 0.42f)
-        lineTo(s * 0.72f, s * 0.28f)
+    val body = Path().apply {
+        // Left collar notch → left shoulder
+        moveTo(s * 0.50f, s * 0.30f)
+        lineTo(s * 0.40f, s * 0.14f)
+        lineTo(s * 0.30f, s * 0.26f)
+        // Left sleeve
+        lineTo(s * 0.18f, s * 0.40f)
+        lineTo(s * 0.12f, s * 0.64f)
+        lineTo(s * 0.26f, s * 0.64f)
+        lineTo(s * 0.30f, s * 0.48f)
+        // Left body to hem
+        lineTo(s * 0.28f, s * 0.90f)
+        lineTo(s * 0.72f, s * 0.90f)
+        // Right body up to sleeve
+        lineTo(s * 0.70f, s * 0.48f)
+        lineTo(s * 0.74f, s * 0.64f)
+        lineTo(s * 0.88f, s * 0.64f)
+        lineTo(s * 0.82f, s * 0.40f)
+        // Right shoulder → collar
+        lineTo(s * 0.70f, s * 0.26f)
+        lineTo(s * 0.60f, s * 0.14f)
         close()
     }
-    drawPath(path, color, style = stroke)
-    // Belt hint
+    drawPath(body, color, style = stroke)
+    // Center front seam
     drawLine(
         color,
-        Offset(s * 0.30f, s * 0.55f),
-        Offset(s * 0.70f, s * 0.55f),
+        Offset(s * 0.50f, s * 0.34f),
+        Offset(s * 0.50f, s * 0.88f),
         stroke.width,
         StrokeCap.Round
     )
+    // Three buttons on the wearer's right
+    for (y in floatArrayOf(0.44f, 0.58f, 0.72f)) {
+        drawCircle(
+            color = color,
+            radius = stroke.width * 0.75f,
+            center = Offset(s * 0.58f, s * y),
+            style = stroke
+        )
+    }
 }
 
 /** Domed umbrella + stick — neon line, not a filled sheet clone. */
