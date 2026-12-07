@@ -51,9 +51,16 @@ data class AetherUiState(
     val atmospherePreviewKind: AtmospherePreviewKind = AtmospherePreviewKind.Live,
     val atmospherePreviewNight: Boolean = false
 ) {
-    /** Pager page: 0 = Now, 1..n = days[0..n-1] */
+    /**
+     * Landing pager: page 0 = live Now + today (combined);
+     * page k≥1 = `days[k]` (skips a duplicate today page).
+     * `focusedDayIndex` 0 or null both map to page 0.
+     */
     val pagerPage: Int
-        get() = focusedDayIndex?.let { it + 1 } ?: 0
+        get() = when (val i = focusedDayIndex) {
+            null, 0 -> 0
+            else -> i
+        }
 
     val selectedDayIndex: Int
         get() = focusedDayIndex ?: 0
@@ -202,12 +209,13 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Pager page 0 = Now, 1.. = days */
+    /** Landing page 0 = Now/today; page k≥1 = days[k]. */
     fun onPagerPage(page: Int) {
         _state.update {
             val weather = it.weather
             val dayCount = weather?.days?.size ?: 0
-            val focused = if (page <= 0) null else (page - 1).coerceIn(0, (dayCount - 1).coerceAtLeast(0))
+            val last = (dayCount - 1).coerceAtLeast(0)
+            val focused = if (page <= 0) null else page.coerceIn(1, last)
             it.copy(
                 focusedDayIndex = focused,
                 atmosphere = resolveAtmosphere(weather, focused)
@@ -219,10 +227,13 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         _state.update { current ->
             val dayCount = current.weather?.days?.size ?: 0
             if (dayCount == 0) return@update current
-            // Positions: 0=Now, 1..dayCount = days
-            val pos = (current.focusedDayIndex?.plus(1) ?: 0) + delta
-            val clamped = pos.coerceIn(0, dayCount)
-            val focused = if (clamped == 0) null else clamped - 1
+            // Positions: 0=Now/today, 1..last = days[1]..days[last]
+            val pos = when (val i = current.focusedDayIndex) {
+                null, 0 -> 0
+                else -> i
+            } + delta
+            val clamped = pos.coerceIn(0, dayCount - 1)
+            val focused = if (clamped == 0) null else clamped
             current.copy(
                 focusedDayIndex = focused,
                 atmosphere = resolveAtmosphere(current.weather, focused)

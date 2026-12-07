@@ -103,7 +103,8 @@ fun LandingScreen(
             return
         }
 
-        val pageCount = 1 + weather.days.size.coerceAtMost(10)
+        // Page 0 = live Now + today combined; pages 1.. = days[1..] (no duplicate today).
+        val pageCount = weather.days.size.coerceAtMost(10).coerceAtLeast(1)
         val pagerState = rememberPagerState(
             initialPage = state.pagerPage.coerceIn(0, pageCount - 1),
             pageCount = { pageCount }
@@ -165,7 +166,8 @@ fun LandingScreen(
             beyondViewportPageCount = 1,
             userScrollEnabled = true
         ) { page ->
-            val focusedDay = if (page == 0) null else page - 1
+            // null = Now/today hero + next 12h; page k≥1 → calendar days[k].
+            val focusedDay = if (page == 0) null else page
             LandingDayPage(
                 weather = weather,
                 focusedDayIndex = focusedDay,
@@ -190,12 +192,12 @@ private fun DayNavHeader(
     val label = if (page == 0) {
         "Now"
     } else {
-        weather.days.getOrNull(page - 1)?.let { "${it.weekdayShort} ${it.dayOfMonth}" } ?: "Day"
+        weather.days.getOrNull(page)?.let { "${it.weekdayShort} ${it.dayOfMonth}" } ?: "Day"
     }
     val subtitle = if (page == 0) {
         weather.placeName
     } else {
-        weather.days.getOrNull(page - 1)?.weekdayLong ?: ""
+        weather.days.getOrNull(page)?.weekdayLong ?: ""
     }
 
     val shelfId = remember { "day-nav-${UUID.randomUUID()}" }
