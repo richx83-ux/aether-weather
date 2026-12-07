@@ -45,4 +45,24 @@ app/src/main/java/com/aether/weather/
   ui/atmosphere/ Condition-linked sky + overlays
   ui/screens/    Landing, Forecast, Settings
   ui/components/ Glass panels, icons, shared chrome
+
+homeassistant/aether-card/   Lovelace card **source** + demo
+dist/aether-card.js          Marketplace / HACS install artifact
+hacs.json                    Dashboard plugin manifest (filename: aether-card.js)
 ```
+
+## Home Assistant
+
+The Home Assistant card lives in a **separate Marketplace-ready repo**:
+
+**https://github.com/richx83-ux/aether-homeassistant**
+
+1. Marketplace / HACS → add that repo as type **Dashboard**
+2. Download, reload the browser, then:
+
+```yaml
+type: custom:aether-weather-card
+entity: weather.home
+```
+
+Card **source** for development still lives under [`homeassistant/aether-card/`](homeassistant/aether-card/README.md) in this Android monorepo; publish/bundle into `aether-homeassistant` for installs.
