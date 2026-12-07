@@ -60,11 +60,27 @@ data class HourForecast(
     val timeLabel: String,
     val epochMillis: Long,
     val temperatureC: Double,
+    val apparentC: Double = temperatureC,
     val precipProbability: Int,
     val precipMm: Double,
     val weatherCode: Int,
-    val isDay: Boolean
-)
+    val isDay: Boolean,
+    val windKmh: Double = 0.0
+) {
+    /** Local hour 0–23 from `HH:mm` label. */
+    val localHour: Int
+        get() = timeLabel.substringBefore(":").toIntOrNull() ?: -1
+
+    /** Inclusive waking window used for day badges / day glyphs: 06:00–18:00. */
+    val isWakingHour: Boolean
+        get() = localHour in WakingHours.StartHour..WakingHours.EndHour
+}
+
+/** Local clock window for day-level coat / umbrella / icon decisions. */
+object WakingHours {
+    const val StartHour = 6
+    const val EndHour = 18
+}
 
 data class DayForecast(
     val dateIso: String,
@@ -75,11 +91,30 @@ data class DayForecast(
     val tempMaxC: Double,
     val tempMinC: Double,
     val apparentMaxC: Double,
+    /** Day PoP for badges / grid: max hourly PoP in waking hours (fallback: daily max). */
     val precipProbability: Int,
     val precipSumMm: Double,
     val windMaxKmh: Double,
+    /** Full local day 00–23 (hour lists). Day-level signals prefer [wakingHours]. */
     val hours: List<HourForecast>
-)
+) {
+    val wakingHours: List<HourForecast>
+        get() = hours.filter { it.isWakingHour }.ifEmpty { hours }
+
+    /** Coldest waking air/apparent temp for coat badge. */
+    fun coatTempC(): Double {
+        val wake = wakingHours
+        if (wake.isEmpty()) return minOf(tempMaxC, apparentMaxC)
+        return wake.minOf { minOf(it.temperatureC, it.apparentC) }
+    }
+
+    /** Strongest waking wind for coat badge. */
+    fun coatWindKmh(): Double =
+        wakingHours.maxOfOrNull { it.windKmh } ?: windMaxKmh
+
+    fun wakingPrecipSumMm(): Double =
+        wakingHours.sumOf { it.precipMm }
+}
 
 data class CurrentWeather(
     val temperatureC: Double,
@@ -172,10 +207,12 @@ data class CurrentBlock(
 data class HourlyBlock(
     val time: List<String> = emptyList(),
     @SerialName("temperature_2m") val temperature2m: List<Double> = emptyList(),
+    @SerialName("apparent_temperature") val apparentTemperature: List<Double> = emptyList(),
     @SerialName("precipitation_probability") val precipitationProbability: List<Int> = emptyList(),
     @SerialName("precipitation") val precipitation: List<Double> = emptyList(),
     @SerialName("weather_code") val weatherCode: List<Int> = emptyList(),
-    @SerialName("is_day") val isDay: List<Int> = emptyList()
+    @SerialName("is_day") val isDay: List<Int> = emptyList(),
+    @SerialName("wind_speed_10m") val windSpeed10m: List<Double> = emptyList()
 )
 
 @Serializable

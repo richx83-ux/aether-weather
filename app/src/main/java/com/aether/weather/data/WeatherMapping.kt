@@ -46,34 +46,29 @@ object WeatherMapping {
      * Representative WMO code for day glyphs / day atmosphere.
      *
      * Rules (in order):
-     * 1. Prefer hourly majority (full day hours match the hour list; daytime if only those exist).
-     * 2. If hours are majority rain/drizzle/showers → keep wet glyph (don’t over-soften to Partly).
+     * 1. Prefer waking-hour (06:00–18:00) majority — not overnight.
+     * 2. If waking hours are majority rain/drizzle/showers → keep wet glyph.
      * 3. Light-precip soften only when precip is truly light AND hours aren’t majority wet.
      */
     fun representativeDayCode(day: DayForecast): Int {
-        val precip = day.precipSumMm
-        // Prefer full-day hours so the overview matches the hour-by-hour list the user sees.
-        val samples = day.hours
-        val daytime = day.hours.filter { it.isDay }.ifEmpty { samples }
+        val precip = day.wakingPrecipSumMm().takeIf { day.wakingHours.isNotEmpty() }
+            ?: day.precipSumMm
+        // Day-level icons/badges: waking window only (hour lists still show overnight).
+        val samples = day.wakingHours
 
         val wetSamples = samples.filter { isPrecipWet(it.weatherCode) }
-        val wetDaytime = daytime.filter { isPrecipWet(it.weatherCode) }
         val wetMajority = when {
-            daytime.isNotEmpty() && wetDaytime.size * 2 >= daytime.size -> true
             samples.isNotEmpty() && wetSamples.size * 2 >= samples.size -> true
-            // Plurality wet across the day (e.g. 9 drizzle vs 8 partly) — still a wet day.
             wetSamples.isNotEmpty() &&
                 (dominantHourlyCode(samples)?.let { isPrecipWet(it) } == true) -> true
             else -> false
         }
 
         val modeCode = when {
-            wetMajority && wetDaytime.isNotEmpty() ->
-                dominantHourlyCode(wetDaytime) ?: dominantHourlyCode(wetSamples)
             wetMajority && wetSamples.isNotEmpty() ->
-                dominantHourlyCode(wetSamples)
+                dominantHourlyCode(wetSamples) ?: dominantHourlyCode(samples)
             else ->
-                dominantHourlyCode(daytime.ifEmpty { samples })
+                dominantHourlyCode(samples)
         } ?: day.weatherCode
 
         if (wetMajority) {
@@ -85,7 +80,7 @@ object WeatherMapping {
         }
 
         // Dry/cloudy majority — soft-cap severe daily codes when precip is light.
-        return softenForDayGlyph(modeCode, precip, modeCode, daytime.ifEmpty { samples })
+        return softenForDayGlyph(modeCode, precip, modeCode, samples)
     }
 
     /**

@@ -380,8 +380,8 @@ private fun LandingDayPage(
                     )
                     Spacer(Modifier.width(8.dp))
                     ConditionBadges(
-                        tempC = minOf(day.tempMaxC, day.apparentMaxC),
-                        windKmh = day.windMaxKmh,
+                        tempC = day.coatTempC(),
+                        windKmh = day.coatWindKmh(),
                         precipProbability = day.precipProbability,
                         tint = colors.primary
                     )

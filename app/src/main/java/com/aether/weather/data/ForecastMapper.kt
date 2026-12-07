@@ -26,14 +26,17 @@ object ForecastMapper {
             val raw = hourly.time.getOrNull(i) ?: return@mapNotNull null
             val ldt = runCatching { LocalDateTime.parse(raw, hourParser) }.getOrNull()
                 ?: return@mapNotNull null
+            val temp = hourly.temperature2m.getOrElse(i) { 0.0 }
             HourForecast(
                 timeLabel = ldt.format(hourLabel),
                 epochMillis = ldt.atZone(zone).toInstant().toEpochMilli(),
-                temperatureC = hourly.temperature2m.getOrElse(i) { 0.0 },
+                temperatureC = temp,
+                apparentC = hourly.apparentTemperature.getOrElse(i) { temp },
                 precipProbability = hourly.precipitationProbability.getOrElse(i) { 0 },
                 precipMm = hourly.precipitation.getOrElse(i) { 0.0 },
                 weatherCode = hourly.weatherCode.getOrElse(i) { 0 },
-                isDay = hourly.isDay.getOrElse(i) { 1 } == 1
+                isDay = hourly.isDay.getOrElse(i) { 1 } == 1,
+                windKmh = hourly.windSpeed10m.getOrElse(i) { 0.0 }
             )
         }
 
@@ -55,6 +58,10 @@ object ForecastMapper {
                     zone
                 ).toLocalDate() == date
             }
+            val waking = dayHours.filter { it.isWakingHour }
+            val dailyPop = daily.precipitationProbabilityMax.getOrElse(i) { 0 }
+            // Badges / day PoP: max chance during 06:00–18:00 (not overnight spikes).
+            val wakingPop = waking.maxOfOrNull { it.precipProbability } ?: dailyPop
             DayForecast(
                 dateIso = raw,
                 dayOfMonth = date.dayOfMonth,
@@ -64,7 +71,7 @@ object ForecastMapper {
                 tempMaxC = daily.temperature2mMax.getOrElse(i) { 0.0 },
                 tempMinC = daily.temperature2mMin.getOrElse(i) { 0.0 },
                 apparentMaxC = daily.apparentTemperatureMax.getOrElse(i) { 0.0 },
-                precipProbability = daily.precipitationProbabilityMax.getOrElse(i) { 0 },
+                precipProbability = wakingPop,
                 precipSumMm = daily.precipitationSum.getOrElse(i) { 0.0 },
                 windMaxKmh = daily.windSpeed10mMax.getOrElse(i) { 0.0 },
                 hours = dayHours

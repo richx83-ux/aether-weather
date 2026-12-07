@@ -29,7 +29,8 @@ class OpenMeteoClient(
             )
             .addQueryParameter(
                 "hourly",
-                "temperature_2m,precipitation_probability,precipitation,weather_code,is_day"
+                "temperature_2m,apparent_temperature,precipitation_probability,precipitation," +
+                    "weather_code,is_day,wind_speed_10m"
             )
             .addQueryParameter(
                 "daily",
