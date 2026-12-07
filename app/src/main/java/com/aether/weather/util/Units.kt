@@ -11,6 +11,10 @@ fun tempSuffix(unit: TempUnit): String = if (unit == TempUnit.Fahrenheit) "°F" 
 
 fun formatTemp(celsius: Double, unit: TempUnit): String = "${displayTemp(celsius, unit)}°"
 
+/** Hero temp with feels-like in brackets, e.g. `11° (7°)`. */
+fun formatTempWithFeels(tempC: Double, feelsC: Double, unit: TempUnit): String =
+    "${formatTemp(tempC, unit)} (${formatTemp(feelsC, unit)})"
+
 fun formatWind(kmh: Double, unit: TempUnit): String =
     if (unit == TempUnit.Fahrenheit) {
         val mph = (kmh * 0.621371).roundToInt()

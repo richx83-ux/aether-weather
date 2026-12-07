@@ -194,17 +194,20 @@ fun HourRowItem(
 
 @Composable
 fun MetricsLine(
-    feels: String,
     wind: String,
     hl: String,
     rain: String,
-    colors: InkColors
+    colors: InkColors,
+    /** Omit when feels-like is already shown beside the hero temp. */
+    feels: String? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Metric("Feels", feels, colors)
+        if (feels != null) {
+            Metric("Feels", feels, colors)
+        }
         Metric("Wind", wind, colors)
         Metric("H/L", hl, colors)
         Metric("Rain", rain, colors)

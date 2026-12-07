@@ -62,6 +62,7 @@ import com.aether.weather.ui.components.WeatherGlyphStyle
 import com.aether.weather.ui.components.inkColors
 import com.aether.weather.util.formatPrecip
 import com.aether.weather.util.formatTemp
+import com.aether.weather.util.formatTempWithFeels
 import com.aether.weather.util.formatUpdated
 import com.aether.weather.util.formatWind
 import java.util.UUID
@@ -318,7 +319,11 @@ private fun LandingDayPage(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        formatTemp(weather.current.temperatureC, unit),
+                        formatTempWithFeels(
+                            weather.current.temperatureC,
+                            weather.current.apparentC,
+                            unit
+                        ),
                         color = colors.primary,
                         fontSize = 42.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -346,7 +351,6 @@ private fun LandingDayPage(
                 }
                 Spacer(Modifier.height(8.dp))
                 MetricsLine(
-                    feels = formatTemp(weather.current.apparentC, unit),
                     wind = formatWind(weather.current.windKmh, unit),
                     hl = if (today != null) {
                         "${formatTemp(today.tempMaxC, unit)} / ${formatTemp(today.tempMinC, unit)}"
@@ -373,7 +377,7 @@ private fun LandingDayPage(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        formatTemp(day.tempMaxC, unit),
+                        formatTempWithFeels(day.tempMaxC, day.apparentMaxC, unit),
                         color = colors.primary,
                         fontSize = 42.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -405,7 +409,6 @@ private fun LandingDayPage(
                 }
                 Spacer(Modifier.height(8.dp))
                 MetricsLine(
-                    feels = formatTemp(day.apparentMaxC, unit),
                     wind = formatWind(day.windMaxKmh, unit),
                     hl = "${formatTemp(day.tempMaxC, unit)} / ${formatTemp(day.tempMinC, unit)}",
                     rain = formatPrecip(day.precipProbability, day.precipSumMm),

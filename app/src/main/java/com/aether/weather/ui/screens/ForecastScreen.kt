@@ -382,11 +382,11 @@ fun ForecastScreen(
                         if (selected != null) {
                             Spacer(Modifier.height(6.dp))
                             MetricsLine(
-                                feels = formatTemp(selected.apparentMaxC, unit),
                                 wind = formatWind(selected.windMaxKmh, unit),
                                 hl = "${formatTemp(selected.tempMaxC, unit)} / ${formatTemp(selected.tempMinC, unit)}",
                                 rain = formatPrecip(selected.precipProbability, selected.precipSumMm),
-                                colors = colors
+                                colors = colors,
+                                feels = formatTemp(selected.apparentMaxC, unit)
                             )
                             Spacer(Modifier.height(6.dp))
                         }
