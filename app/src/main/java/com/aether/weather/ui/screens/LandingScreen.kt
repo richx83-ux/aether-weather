@@ -136,11 +136,14 @@ fun LandingScreen(
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                "Aether",
+                "Aether · ${weather.placeName}",
                 color = colors.primary,
                 fontSize = 38.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-1.5).sp
+                letterSpacing = (-1.5).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             TopActionRow(colors, state.refreshing, onRefresh, onSettings)
         }
@@ -195,11 +198,6 @@ private fun DayNavHeader(
     } else {
         weather.days.getOrNull(page)?.let { "${it.weekdayShort} ${it.dayOfMonth}" } ?: "Day"
     }
-    val subtitle = if (page == 0) {
-        weather.placeName
-    } else {
-        weather.days.getOrNull(page)?.weekdayLong ?: ""
-    }
 
     val shelfId = remember { "day-nav-${UUID.randomUUID()}" }
     Row(
@@ -245,14 +243,6 @@ private fun DayNavHeader(
                         "$label, open 10-day forecast"
                     }
                 }
-            )
-            Text(
-                subtitle,
-                color = colors.muted,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
             )
         }
         NavChevron(
@@ -336,18 +326,15 @@ private fun LandingDayPage(
                         tint = colors.primary
                     )
                     Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            WeatherMapping.conditionLabel(
-                                weather.current.weatherCode,
-                                weather.current.isDay
-                            ),
-                            color = colors.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Text("${weather.placeName} · now", color = colors.muted, fontSize = 12.sp)
-                    }
+                    Text(
+                        WeatherMapping.conditionLabel(
+                            weather.current.weatherCode,
+                            weather.current.isDay
+                        ),
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 MetricsLine(
@@ -390,22 +377,15 @@ private fun LandingDayPage(
                         tint = colors.primary
                     )
                     Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            WeatherMapping.conditionLabelForDay(
-                                day,
-                                isDay = focusedDayIndex != 0 || weather.current.isDay
-                            ),
-                            color = colors.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            "${weather.placeName} · ${day.weekdayLong}",
-                            color = colors.muted,
-                            fontSize = 12.sp
-                        )
-                    }
+                    Text(
+                        WeatherMapping.conditionLabelForDay(
+                            day,
+                            isDay = focusedDayIndex != 0 || weather.current.isDay
+                        ),
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 MetricsLine(
