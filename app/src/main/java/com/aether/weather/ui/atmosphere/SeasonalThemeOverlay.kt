@@ -132,59 +132,57 @@ private fun DrawScope.drawChristmas(time: Float, isNight: Boolean, lights: List<
             drawCircle(Color.White.copy(alpha = 0.55f * twinkle), r * 0.35f, pos)
         }
     } else {
-        // Day: solid tinsel border that reads on light skies (no washed-out glow dots)
-        drawTinselBorder(time)
+        // Day: dark forest-green garland foliage (reads on light skies; no pale tinsel)
+        drawDayGarlandBorder(time, margin)
     }
 }
 
-/** Metallic tinsel ribbon around the frame — high-contrast for daytime skies. */
-private fun DrawScope.drawTinselBorder(time: Float) {
+/**
+ * Daytime Christmas border — dense dark forest greens (~#1B301A / #253D26)
+ * like real garland foliage; stays readable against bright sky.
+ */
+private fun DrawScope.drawDayGarlandBorder(time: Float, margin: Float) {
     val w = size.width
     val h = size.height
-    val inset = 8f
-    val band = 14f
-    val tinsel = listOf(
-        Color(0xFFC62828), // crimson
-        Color(0xFF1B5E20), // deep green
-        Color(0xFFB8860B), // dark gold
-        Color(0xFF1565C0), // cobalt
-        Color(0xFF6A1B9A)  // plum
+    val forest = Color(0xFF1B301A)
+    val forestMid = Color(0xFF253D26)
+    val forestLit = Color(0xFF2F4A30)
+    val berry = Color(0xFF8B1E1E)
+
+    // Solid dark edge bands (opaque enough to hold against light sky)
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(forest.copy(alpha = 0.92f), forestMid.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, forestMid.copy(alpha = 0.50f), forest.copy(alpha = 0.90f))
+        )
+    )
+    drawRect(
+        brush = Brush.horizontalGradient(
+            listOf(forest.copy(alpha = 0.88f), Color.Transparent, Color.Transparent, forest.copy(alpha = 0.88f))
+        )
     )
 
-    // Opaque edge bands so tinsel sits on a readable strip
-    drawRect(Color(0xE8F5F0E6), topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w, band + 4f))
-    drawRect(Color(0xE8F5F0E6), topLeft = Offset(0f, h - band - 4f), size = androidx.compose.ui.geometry.Size(w, band + 4f))
-    drawRect(Color(0xE8F5F0E6), topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(band + 4f, h))
-    drawRect(Color(0xE8F5F0E6), topLeft = Offset(w - band - 4f, 0f), size = androidx.compose.ui.geometry.Size(band + 4f, h))
-
-    fun strand(edge: Int, steps: Int) {
-        for (i in 0 until steps) {
-            val t = i / (steps - 1f).coerceAtLeast(1f)
-            val wave = sin(t * Math.PI.toFloat() * 8f + time * 1.2f + edge).toFloat() * 3.5f
-            val c = tinsel[(i + edge * 2) % tinsel.size]
-            val pos = when (edge) {
-                0 -> Offset(inset + t * (w - 2 * inset), inset + band * 0.45f + wave)
-                1 -> Offset(w - inset - band * 0.45f - wave, inset + t * (h - 2 * inset))
-                2 -> Offset(inset + t * (w - 2 * inset), h - inset - band * 0.45f + wave)
-                else -> Offset(inset + band * 0.45f + wave, inset + t * (h - 2 * inset))
-            }
-            // Short glossy dash = tinsel flake
-            val ang = when (edge) {
-                0, 2 -> Math.PI.toFloat() / 2f + wave * 0.08f
-                else -> wave * 0.08f
-            }
-            val len = 7f + (i % 3)
-            val dx = cos(ang) * len
-            val dy = sin(ang) * len
-            drawLine(c.copy(alpha = 0.92f), Offset(pos.x - dx, pos.y - dy), Offset(pos.x + dx, pos.y + dy), 2.6f, StrokeCap.Round)
-            // Specular glint
-            drawCircle(Color.White.copy(alpha = 0.55f), 1.4f, pos)
-        }
+    val leafStroke = Stroke(width = 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    for (i in 0 until 22) {
+        val t = i / 21f
+        val sway = sin(time * 0.55f + i * 0.35f).toFloat() * 1.5f
+        val tx = margin + t * (w - 2 * margin)
+        drawLeafSprig(Offset(tx, margin + 7f + sway), 0f, forestLit, forest, leafStroke, 16f + (i % 4) * 2.5f)
+        drawLeafSprig(Offset(tx, h - margin - 7f - sway), Math.PI.toFloat(), forestLit, forest, leafStroke, 16f + (i % 4) * 2.5f)
     }
-    strand(0, 36)
-    strand(1, 28)
-    strand(2, 36)
-    strand(3, 28)
+    for (i in 0 until 16) {
+        val t = i / 15f
+        val sway = sin(time * 0.5f + i * 0.4f).toFloat() * 1.2f
+        val ly = margin + t * (h - 2 * margin)
+        drawLeafSprig(Offset(margin + 7f + sway, ly), -Math.PI.toFloat() / 2f, forestLit, forest, leafStroke, 14f)
+        drawLeafSprig(Offset(w - margin - 7f - sway, ly), Math.PI.toFloat() / 2f, forestMid, forest, leafStroke, 14f)
+    }
+
+    // Sparse dark-red berries (not bright lights)
+    for (i in 0 until 12) {
+        val t = (i + 0.5f) / 12f
+        drawCircle(berry.copy(alpha = 0.9f), 3.4f, Offset(margin + t * (w - 2 * margin), margin + 11f))
+        drawCircle(berry.copy(alpha = 0.85f), 3.2f, Offset(margin + t * (w - 2 * margin), h - margin - 11f))
+    }
 }
 
 private fun DrawScope.drawLeafSprig(
