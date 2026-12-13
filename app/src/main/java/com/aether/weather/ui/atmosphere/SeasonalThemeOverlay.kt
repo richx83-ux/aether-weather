@@ -132,56 +132,188 @@ private fun DrawScope.drawChristmas(time: Float, isNight: Boolean, lights: List<
             drawCircle(Color.White.copy(alpha = 0.55f * twinkle), r * 0.35f, pos)
         }
     } else {
-        // Day: dark forest-green garland foliage (reads on light skies; no pale tinsel)
-        drawDayGarlandBorder(time, margin)
+        // Day: thick bushy dark-green tinsel frame + baubles + gold stars
+        drawDayTinselFrame(time)
     }
 }
 
 /**
- * Daytime Christmas border — dense dark forest greens (~#1B301A / #253D26)
- * like real garland foliage; stays readable against bright sky.
+ * Daytime Christmas border — thick bushy dark-green tinsel as a rectangular
+ * frame (~#1B301A / #253D26), with red/gold baubles and small gold stars.
+ * Not thin dots or fairy lights.
  */
-private fun DrawScope.drawDayGarlandBorder(time: Float, margin: Float) {
+private fun DrawScope.drawDayTinselFrame(time: Float) {
     val w = size.width
     val h = size.height
+    val band = 28f
     val forest = Color(0xFF1B301A)
     val forestMid = Color(0xFF253D26)
-    val forestLit = Color(0xFF2F4A30)
-    val berry = Color(0xFF8B1E1E)
+    val forestLit = Color(0xFF314F32)
+    val redBauble = Color(0xFFC62828)
+    val goldBauble = Color(0xFFC9A227)
+    val goldStar = Color(0xFFE0B84A)
 
-    // Solid dark edge bands (opaque enough to hold against light sky)
+    // Opaque rectangular frame so tinsel reads on light sky
+    drawRect(forest.copy(alpha = 0.97f), Offset(0f, 0f), androidx.compose.ui.geometry.Size(w, band))
+    drawRect(forest.copy(alpha = 0.97f), Offset(0f, h - band), androidx.compose.ui.geometry.Size(w, band))
+    drawRect(forest.copy(alpha = 0.97f), Offset(0f, 0f), androidx.compose.ui.geometry.Size(band, h))
+    drawRect(forest.copy(alpha = 0.97f), Offset(w - band, 0f), androidx.compose.ui.geometry.Size(band, h))
+    // Soft inner fade into sky
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(forest.copy(alpha = 0.92f), forestMid.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, forestMid.copy(alpha = 0.50f), forest.copy(alpha = 0.90f))
+            listOf(forestMid.copy(alpha = 0.55f), Color.Transparent),
+            startY = band,
+            endY = band + 18f
         )
     )
     drawRect(
-        brush = Brush.horizontalGradient(
-            listOf(forest.copy(alpha = 0.88f), Color.Transparent, Color.Transparent, forest.copy(alpha = 0.88f))
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, forestMid.copy(alpha = 0.55f)),
+            startY = h - band - 18f,
+            endY = h - band
         )
     )
 
-    val leafStroke = Stroke(width = 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    for (i in 0 until 22) {
-        val t = i / 21f
-        val sway = sin(time * 0.55f + i * 0.35f).toFloat() * 1.5f
-        val tx = margin + t * (w - 2 * margin)
-        drawLeafSprig(Offset(tx, margin + 7f + sway), 0f, forestLit, forest, leafStroke, 16f + (i % 4) * 2.5f)
-        drawLeafSprig(Offset(tx, h - margin - 7f - sway), Math.PI.toFloat(), forestLit, forest, leafStroke, 16f + (i % 4) * 2.5f)
+    // Dense bushy tinsel needles along each edge (overlapping fronds)
+    fun tinselEdge(edge: Int, count: Int) {
+        for (i in 0 until count) {
+            val t = i / (count - 1f).coerceAtLeast(1f)
+            val jitter = sin(time * 0.4f + i * 0.7f + edge).toFloat()
+            val base = when (edge) {
+                0 -> Offset(t * w, band * 0.42f + jitter * 2f) // top, grow down
+                1 -> Offset(w - band * 0.42f - jitter * 2f, t * h) // right, grow left
+                2 -> Offset(t * w, h - band * 0.42f - jitter * 2f) // bottom, grow up
+                else -> Offset(band * 0.42f + jitter * 2f, t * h) // left, grow right
+            }
+            val outward = when (edge) {
+                0 -> Math.PI.toFloat() / 2f
+                1 -> Math.PI.toFloat()
+                2 -> -Math.PI.toFloat() / 2f
+                else -> 0f
+            }
+            // Multiple needle layers per tuft = bushy tinsel
+            for (layer in 0 until 5) {
+                val spread = (layer - 2) * 0.28f + jitter * 0.05f
+                val ang = outward + spread
+                val len = band * (0.55f + (i % 3) * 0.08f + layer * 0.04f)
+                val tip = Offset(base.x + cos(ang) * len, base.y + sin(ang) * len)
+                val col = when (layer % 3) {
+                    0 -> forest
+                    1 -> forestMid
+                    else -> forestLit
+                }
+                drawLine(col.copy(alpha = 0.95f), base, tip, 2.8f + (layer % 2), StrokeCap.Round)
+                // Side needles for volume
+                val mid = Offset((base.x + tip.x) * 0.55f, (base.y + tip.y) * 0.55f)
+                val px = -sin(ang)
+                val py = cos(ang)
+                val side = len * 0.28f
+                drawLine(
+                    col.copy(alpha = 0.85f),
+                    mid,
+                    Offset(mid.x + px * side, mid.y + py * side),
+                    2.1f,
+                    StrokeCap.Round
+                )
+                drawLine(
+                    col.copy(alpha = 0.85f),
+                    mid,
+                    Offset(mid.x - px * side, mid.y - py * side),
+                    2.1f,
+                    StrokeCap.Round
+                )
+            }
+        }
     }
-    for (i in 0 until 16) {
-        val t = i / 15f
-        val sway = sin(time * 0.5f + i * 0.4f).toFloat() * 1.2f
-        val ly = margin + t * (h - 2 * margin)
-        drawLeafSprig(Offset(margin + 7f + sway, ly), -Math.PI.toFloat() / 2f, forestLit, forest, leafStroke, 14f)
-        drawLeafSprig(Offset(w - margin - 7f - sway, ly), Math.PI.toFloat() / 2f, forestMid, forest, leafStroke, 14f)
+    tinselEdge(0, 28)
+    tinselEdge(1, 22)
+    tinselEdge(2, 28)
+    tinselEdge(3, 22)
+
+    // Extra corner puffs (bushier corners like real tinsel frames)
+    val corners = listOf(
+        Offset(band * 0.55f, band * 0.55f),
+        Offset(w - band * 0.55f, band * 0.55f),
+        Offset(band * 0.55f, h - band * 0.55f),
+        Offset(w - band * 0.55f, h - band * 0.55f)
+    )
+    corners.forEachIndexed { ci, c ->
+        for (k in 0 until 14) {
+            val ang = k * (Math.PI * 2.0 / 14.0) + ci * 0.2
+            val len = band * (0.7f + (k % 3) * 0.12f)
+            drawLine(
+                forestMid.copy(alpha = 0.95f),
+                c,
+                Offset(c.x + cos(ang).toFloat() * len, c.y + sin(ang).toFloat() * len),
+                3.2f,
+                StrokeCap.Round
+            )
+        }
     }
 
-    // Sparse dark-red berries (not bright lights)
-    for (i in 0 until 12) {
-        val t = (i + 0.5f) / 12f
-        drawCircle(berry.copy(alpha = 0.9f), 3.4f, Offset(margin + t * (w - 2 * margin), margin + 11f))
-        drawCircle(berry.copy(alpha = 0.85f), 3.2f, Offset(margin + t * (w - 2 * margin), h - margin - 11f))
+    // Red / gold baubles along the frame (proper ornaments, not light dots)
+    fun bauble(pos: Offset, r: Float, fill: Color) {
+        drawCircle(fill.copy(alpha = 0.95f), r, pos)
+        drawCircle(Color.White.copy(alpha = 0.35f), r * 0.28f, Offset(pos.x - r * 0.28f, pos.y - r * 0.32f))
+        // Cap
+        drawRect(
+            Color(0xFF5D4037).copy(alpha = 0.9f),
+            topLeft = Offset(pos.x - r * 0.22f, pos.y - r * 1.05f),
+            size = androidx.compose.ui.geometry.Size(r * 0.44f, r * 0.28f)
+        )
+    }
+    val baubleSlots = buildList {
+        for (i in 1 until 7) {
+            val t = i / 7f
+            add(Offset(t * w, band * 0.48f) to (i % 2 == 0))
+            add(Offset(t * w, h - band * 0.48f) to (i % 2 != 0))
+        }
+        for (i in 1 until 5) {
+            val t = i / 5f
+            add(Offset(band * 0.48f, t * h) to (i % 2 == 0))
+            add(Offset(w - band * 0.48f, t * h) to (i % 2 != 0))
+        }
+    }
+    baubleSlots.forEachIndexed { i, (pos, gold) ->
+        val bob = sin(time * 0.9f + i * 0.6f).toFloat() * 1.2f
+        bauble(
+            Offset(pos.x, pos.y + bob),
+            6.5f + (i % 3),
+            if (gold) goldBauble else redBauble
+        )
+    }
+
+    // Small gold stars nestled in the tinsel
+    fun star(c: Offset, s: Float) {
+        val path = Path()
+        for (i in 0 until 5) {
+            val a = -Math.PI / 2.0 + i * (Math.PI * 2.0 / 5.0)
+            val a2 = a + Math.PI / 5.0
+            val ox = cos(a).toFloat() * s
+            val oy = sin(a).toFloat() * s
+            val ix = cos(a2).toFloat() * s * 0.4f
+            val iy = sin(a2).toFloat() * s * 0.4f
+            if (i == 0) path.moveTo(c.x + ox, c.y + oy) else path.lineTo(c.x + ox, c.y + oy)
+            path.lineTo(c.x + ix, c.y + iy)
+        }
+        path.close()
+        drawPath(path, goldStar.copy(alpha = 0.92f))
+    }
+    val starPts = listOf(
+        Offset(band * 1.1f, band * 0.55f),
+        Offset(w * 0.5f, band * 0.42f),
+        Offset(w - band * 1.1f, band * 0.55f),
+        Offset(band * 0.55f, h * 0.35f),
+        Offset(w - band * 0.55f, h * 0.35f),
+        Offset(band * 0.55f, h * 0.65f),
+        Offset(w - band * 0.55f, h * 0.65f),
+        Offset(band * 1.1f, h - band * 0.55f),
+        Offset(w * 0.5f, h - band * 0.42f),
+        Offset(w - band * 1.1f, h - band * 0.55f)
+    )
+    starPts.forEachIndexed { i, p ->
+        val twinkle = 0.85f + 0.15f * sin(time * 1.3f + i).toFloat()
+        star(p, 5.5f * twinkle)
     }
 }
 
