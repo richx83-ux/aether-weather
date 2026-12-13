@@ -20,9 +20,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class WeatherGlyphStyle {
-    /** Uniform outline in ink tint — hourly / compact rows. */
+    /** Uniform outline in ink tint — rare compact mono uses. */
     Simple,
-    /** Larger multi-colour set — landing hero + 10-day cells. */
+    /** Distinct multi-colour set — hero, 10-day, and hourly rows. */
     Colored
 }
 

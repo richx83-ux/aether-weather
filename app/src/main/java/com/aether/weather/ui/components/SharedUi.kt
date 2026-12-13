@@ -166,8 +166,9 @@ fun HourRowItem(
             WeatherGlyph(
                 icon = icon,
                 tint = colors.primary,
-                size = 22.dp,
-                style = WeatherGlyphStyle.Simple,
+                size = 24.dp,
+                // Same distinct glyph set as hero / 10-day cells.
+                style = WeatherGlyphStyle.Colored,
                 onDarkSky = colors.onDarkSky
             )
             Spacer(Modifier.width(6.dp))
