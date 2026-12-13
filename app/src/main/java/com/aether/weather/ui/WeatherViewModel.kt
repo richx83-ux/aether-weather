@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 enum class AetherScreen { Landing, Forecast }
 
 /** Settings Background browser — session-only; live weather remains the default. */
-enum class AtmospherePreviewKind { Live, Clear, Cloudy, Fog, Rain, Snow, Blizzard, Storm }
+enum class AtmospherePreviewKind { Live, Clear, Cloudy, Fog, Frost, Rain, Snow, Blizzard, Storm }
 
 /**
  * Day browse focus:
@@ -75,6 +75,8 @@ data class AetherUiState(
                 WeatherMapping.previewAtmosphere(WeatherFeel.Cloudy, atmospherePreviewNight)
             AtmospherePreviewKind.Fog ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Fog, atmospherePreviewNight)
+            AtmospherePreviewKind.Frost ->
+                WeatherMapping.previewAtmosphere(WeatherFeel.Frost, atmospherePreviewNight)
             AtmospherePreviewKind.Rain ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Rain, atmospherePreviewNight)
             AtmospherePreviewKind.Snow ->

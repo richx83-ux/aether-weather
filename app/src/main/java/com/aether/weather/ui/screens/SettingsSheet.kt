@@ -225,6 +225,9 @@ fun SettingsOverlay(
                 PreviewChip("Fog", state.atmospherePreviewKind == AtmospherePreviewKind.Fog) {
                     onAtmospherePreview(AtmospherePreviewKind.Fog)
                 }
+                PreviewChip("Frost", state.atmospherePreviewKind == AtmospherePreviewKind.Frost) {
+                    onAtmospherePreview(AtmospherePreviewKind.Frost)
+                }
                 PreviewChip("Rain", state.atmospherePreviewKind == AtmospherePreviewKind.Rain) {
                     onAtmospherePreview(AtmospherePreviewKind.Rain)
                 }

@@ -7,7 +7,8 @@ object WeatherMapping {
     private val stormCodes = listOf(95, 96, 99)
 
     /** WMO 51–57: drizzle / freezing drizzle — not rain. */
-    private val drizzleCodes = listOf(51, 53, 55, 56, 57)
+    /** Liquid drizzle only — freezing drizzle (56/57) maps to Frost. */
+    private val drizzleCodes = listOf(51, 53, 55)
     /** WMO 61–67, 80–82: rain / rain showers. */
     private val rainCodes = listOf(61, 63, 66, 80, 81)
     private val heavyRainCodes = listOf(65, 67, 82)
@@ -18,7 +19,10 @@ object WeatherMapping {
         0 -> if (isDay) WeatherIcon.Sun else WeatherIcon.Moon
         1, 2 -> if (isDay) WeatherIcon.Partly else WeatherIcon.Cloud
         3 -> WeatherIcon.Cloud
-        45, 48 -> WeatherIcon.Fog
+        45 -> WeatherIcon.Fog
+        48 -> WeatherIcon.Frost // depositing rime fog
+        // Freezing drizzle → frost crystal glyph (distinct from liquid drizzle).
+        56, 57 -> WeatherIcon.Frost
         // Drizzle ≠ rain: few beads, never multi-streak rain.
         in drizzleCodes -> WeatherIcon.CloudDrizzle
         in rainCodes -> WeatherIcon.Rain
@@ -164,8 +168,9 @@ object WeatherMapping {
         code == 0 -> if (isDay) "Clear" else "Clear night"
         code in listOf(1, 2) -> "Partly cloudy"
         code == 3 -> "Cloudy"
-        code in listOf(45, 48) -> "Fog"
-        code in listOf(51, 53, 55, 56, 57) -> "Drizzle"
+        code == 45 -> "Fog"
+        code == 48 || code in listOf(56, 57) -> "Frost"
+        code in listOf(51, 53, 55) -> "Drizzle"
         code in listOf(61, 63, 65, 66, 67, 80, 81, 82) -> "Rain"
         code in snowCodes -> "Snow"
         code in listOf(95, 96, 99) -> "Storms"
@@ -177,12 +182,14 @@ object WeatherMapping {
         0 -> WeatherFeel.Clear
         1, 2 -> WeatherFeel.WarmPartly
         3 -> WeatherFeel.Cloudy
-        45, 48 -> WeatherFeel.Fog
+        45 -> WeatherFeel.Fog
+        // Rime fog + freezing drizzle → frosted-window atmosphere.
+        48, 56, 57 -> WeatherFeel.Frost
         71, 73, 75, 77, 85, 86 ->
             if (isBlizzard(code, windKmh)) WeatherFeel.Blizzard else WeatherFeel.Snow
         95, 96, 99 -> WeatherFeel.Storm
-        // Drizzle keeps a cloudy sky feel; rain showers own the Rain atmosphere.
-        51, 53, 55, 56, 57 -> WeatherFeel.Cloudy
+        // Liquid drizzle keeps a cloudy sky feel; rain showers own the Rain atmosphere.
+        51, 53, 55 -> WeatherFeel.Cloudy
         61, 63, 65, 66, 67, 80, 81, 82 -> WeatherFeel.Rain
         else -> WeatherFeel.Cloudy
     }
@@ -320,6 +327,20 @@ object WeatherMapping {
             cloudDensity = 0.30f,
             windStrength = 0.12f
         )
+        WeatherFeel.Frost -> AtmosphereState(
+            palette = AtmospherePalette.CloudLine,
+            feel = feel,
+            icon = WeatherIcon.Frost,
+            lightInk = false,
+            dimSky = true,
+            heavyClouds = false,
+            warmSun = false,
+            isNight = false,
+            chipLabel = "Cloud Line · Frost",
+            supportLine = "Ice lace on the glass — the world goes quiet and pale.",
+            cloudDensity = 0.22f,
+            windStrength = 0.10f
+        )
         WeatherFeel.Night -> AtmosphereState(
             palette = AtmospherePalette.Stratosphere,
             feel = feel,
@@ -362,6 +383,7 @@ object WeatherMapping {
                 WeatherFeel.Blizzard -> "Night blizzard — white sheets erase the street."
                 WeatherFeel.Storm -> "Dark stacks and sudden light — keep the windows shut."
                 WeatherFeel.Fog -> "Mist over a violet night — edges dissolve."
+                WeatherFeel.Frost -> "Frost blooms on the pane — cold stars beyond the lace."
                 WeatherFeel.Cloudy -> "Cloud piles under a dark vault — cool shade holds."
                 else -> "A thin moon and quiet air — the day is done."
             }
@@ -397,7 +419,8 @@ object WeatherMapping {
         heavyClouds || feel == WeatherFeel.Rain || feel == WeatherFeel.Snow -> 0.88f
         feel == WeatherFeel.Cloudy || weatherCode == 3 -> 0.74f
         feel == WeatherFeel.WarmPartly || weatherCode in listOf(1, 2) -> 0.46f
-        feel == WeatherFeel.Fog || weatherCode in listOf(45, 48) -> 0.30f
+        feel == WeatherFeel.Fog || weatherCode == 45 -> 0.30f
+        feel == WeatherFeel.Frost || weatherCode in listOf(48, 56, 57) -> 0.22f
         feel == WeatherFeel.Clear || weatherCode == 0 -> 0f // clear: no decorative clouds
         feel == WeatherFeel.Night -> 0.10f
         else -> 0.55f
@@ -424,7 +447,9 @@ object WeatherMapping {
             return state.copy(
                 precipMode = PrecipMode.None,
                 precipIntensity = 0f,
-                windStrength = wind.coerceAtLeast(if (state.feel == WeatherFeel.Fog) 0.1f else wind),
+                windStrength = wind.coerceAtLeast(
+                    if (state.feel == WeatherFeel.Fog || state.feel == WeatherFeel.Frost) 0.1f else wind
+                ),
                 cloudDensity = density
             )
         }
@@ -457,6 +482,7 @@ object WeatherMapping {
             WeatherFeel.Clear, WeatherFeel.WarmPartly, WeatherFeel.Night -> 0
             WeatherFeel.Cloudy -> 3
             WeatherFeel.Fog -> 45
+            WeatherFeel.Frost -> 48
             WeatherFeel.Rain -> 63
             WeatherFeel.Snow -> 73
             WeatherFeel.Blizzard -> 75
@@ -474,6 +500,7 @@ object WeatherMapping {
             WeatherFeel.Storm -> Triple(95, 12.0, 38.0)
             WeatherFeel.Cloudy -> Triple(35, 0.4, 16.0)
             WeatherFeel.Fog -> Triple(10, 0.0, 6.0)
+            WeatherFeel.Frost -> Triple(15, 0.2, 8.0)
             else -> Triple(5, 0.0, 10.0)
         }
         return withPrecip(base, code, pop, mm, wind)

@@ -19,7 +19,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.aether.weather.data.AtmospherePalette
 import com.aether.weather.data.AtmosphereState
 import com.aether.weather.data.WeatherFeel
@@ -134,7 +137,8 @@ fun AtmosphereBackdrop(
                     showMoon = state.feel == WeatherFeel.Night ||
                         state.feel == WeatherFeel.Clear ||
                         state.feel == WeatherFeel.WarmPartly ||
-                        state.feel == WeatherFeel.Fog,
+                        state.feel == WeatherFeel.Fog ||
+                        state.feel == WeatherFeel.Frost,
                     starAlpha = if (state.heavyClouds || state.cloudDensity > 0.55f) 0.22f else 0.55f
                 )
             }
@@ -198,6 +202,7 @@ fun AtmosphereBackdrop(
                     )
                 }
                 WeatherFeel.Fog,
+                WeatherFeel.Frost,
                 WeatherFeel.Cloudy,
                 WeatherFeel.Rain,
                 WeatherFeel.Snow,
@@ -213,7 +218,11 @@ fun AtmosphereBackdrop(
                     flash in 0.93f..0.95f -> 0.7f
                     else -> 0f
                 }
-                if (bolt > 0f) drawRect(Color.White.copy(alpha = bolt))
+                if (bolt > 0f) {
+                    // Sky flash plus visible strike strokes (not flash alone).
+                    drawRect(Color.White.copy(alpha = bolt * 0.55f))
+                    drawStormLightningBolts(alpha = bolt)
+                }
             }
         }
 
@@ -222,6 +231,9 @@ fun AtmosphereBackdrop(
 
         // Soft mist bands for fog codes (above light clouds, under precip).
         FogMistLayer(state = state, modifier = Modifier.fillMaxSize())
+
+        // Frosted window for cold/frost feel.
+        FrostWindowLayer(state = state, modifier = Modifier.fillMaxSize())
 
         // Wind-angled streaks + glass beads / snow flakes over sky.
         PrecipParticleLayer(state = state, modifier = Modifier.fillMaxSize())
@@ -308,6 +320,46 @@ private fun DrawScope.drawNightSky(
         val y = (i * 89 % (size.height * 0.55f).toInt()).toFloat() + 40f
         val twinkle = (0.22f + 0.45f * ((sin((twinklePhase * 6.28f) + i) + 1f) / 2f)) * starAlpha
         drawCircle(Color.White.copy(alpha = twinkle), radius = 1.25f, center = Offset(x, y))
+    }
+}
+
+/** Jagged bolt strokes for storm sky — paired with the white flash pulse. */
+private fun DrawScope.drawStormLightningBolts(alpha: Float) {
+    val w = size.width
+    val h = size.height
+    val stroke = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val glow = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val bolts = listOf(
+        listOf(
+            Offset(w * 0.58f, h * 0.08f),
+            Offset(w * 0.52f, h * 0.22f),
+            Offset(w * 0.60f, h * 0.24f),
+            Offset(w * 0.48f, h * 0.42f),
+            Offset(w * 0.54f, h * 0.44f),
+            Offset(w * 0.40f, h * 0.68f)
+        ),
+        listOf(
+            Offset(w * 0.28f, h * 0.10f),
+            Offset(w * 0.34f, h * 0.26f),
+            Offset(w * 0.26f, h * 0.28f),
+            Offset(w * 0.36f, h * 0.48f)
+        )
+    )
+    for (pts in bolts) {
+        val path = Path().apply {
+            moveTo(pts.first().x, pts.first().y)
+            for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+        }
+        drawPath(path, Color(0xFFFFF6C8).copy(alpha = alpha * 0.35f), style = glow)
+        drawPath(path, Color.White.copy(alpha = alpha * 0.95f), style = stroke)
+        // Fork
+        val mid = pts.getOrNull(pts.size / 2) ?: continue
+        val fork = Path().apply {
+            moveTo(mid.x, mid.y)
+            lineTo(mid.x + w * 0.06f, mid.y + h * 0.08f)
+            lineTo(mid.x + w * 0.03f, mid.y + h * 0.16f)
+        }
+        drawPath(fork, Color(0xFFFFF0A0).copy(alpha = alpha * 0.75f), style = stroke)
     }
 }
 
