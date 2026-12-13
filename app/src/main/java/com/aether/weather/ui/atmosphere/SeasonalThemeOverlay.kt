@@ -65,67 +65,62 @@ fun SeasonalThemeOverlay(
             SeasonalThemePack.Valentines -> drawValentines(time, isNight)
             SeasonalThemePack.BonfireNight -> drawBonfire(time, isNight)
             SeasonalThemePack.AutumnLeaves -> drawAutumn(time, isNight)
-            SeasonalThemePack.WinterSolstice -> drawSolstice(time, isNight)
             SeasonalThemePack.Off -> Unit
         }
     }
 }
 
-// ── Christmas: garland border; night = twinkly multi-colour lights ─────────
+// ── Christmas: day = tinsel border; night = garland + twinkly lights ────────
 
 private fun DrawScope.drawChristmas(time: Float, isNight: Boolean, lights: List<LightSlot>) {
     val w = size.width
     val h = size.height
     val margin = 10f
 
-    // Evergreen garland band along the frame
-    val green = Color(0xFF1F6B3A)
-    val greenDeep = Color(0xFF0E3D22)
-    val berry = Color(0xFFC62828)
-    drawRect(
-        brush = Brush.verticalGradient(
-            listOf(greenDeep.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, greenDeep.copy(alpha = 0.45f))
-        )
-    )
-    drawRect(
-        brush = Brush.horizontalGradient(
-            listOf(greenDeep.copy(alpha = 0.50f), Color.Transparent, Color.Transparent, greenDeep.copy(alpha = 0.50f))
-        )
-    )
-
-    // Leafy garland strokes on edges
-    val leafStroke = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    for (i in 0 until 18) {
-        val t = i / 17f
-        // Top
-        val tx = margin + t * (w - 2 * margin)
-        drawLeafSprig(Offset(tx, margin + 6f), 0f, green, greenDeep, leafStroke, 14f + (i % 3) * 2f)
-        // Bottom
-        drawLeafSprig(Offset(tx, h - margin - 6f), Math.PI.toFloat(), green, greenDeep, leafStroke, 14f + (i % 3) * 2f)
-    }
-    for (i in 0 until 12) {
-        val t = i / 11f
-        val ly = margin + t * (h - 2 * margin)
-        drawLeafSprig(Offset(margin + 6f, ly), -Math.PI.toFloat() / 2f, green, greenDeep, leafStroke, 12f)
-        drawLeafSprig(Offset(w - margin - 6f, ly), Math.PI.toFloat() / 2f, green, greenDeep, leafStroke, 12f)
-    }
-
-    // Red berries along top/bottom
-    for (i in 0 until 14) {
-        val t = (i + 0.5f) / 14f
-        drawCircle(berry.copy(alpha = 0.85f), 3.2f, Offset(margin + t * (w - 2 * margin), margin + 10f))
-        drawCircle(berry.copy(alpha = 0.75f), 3.0f, Offset(margin + t * (w - 2 * margin), h - margin - 10f))
-    }
-
     if (isNight) {
-        // Twinkly fairy lights along the garland — warm multi-colour like string lights photos
+        // Evergreen garland band along the frame
+        val green = Color(0xFF1F6B3A)
+        val greenDeep = Color(0xFF0E3D22)
+        val berry = Color(0xFFC62828)
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(greenDeep.copy(alpha = 0.55f), Color.Transparent, Color.Transparent, greenDeep.copy(alpha = 0.45f))
+            )
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(greenDeep.copy(alpha = 0.50f), Color.Transparent, Color.Transparent, greenDeep.copy(alpha = 0.50f))
+            )
+        )
+
+        val leafStroke = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        for (i in 0 until 18) {
+            val t = i / 17f
+            val tx = margin + t * (w - 2 * margin)
+            drawLeafSprig(Offset(tx, margin + 6f), 0f, green, greenDeep, leafStroke, 14f + (i % 3) * 2f)
+            drawLeafSprig(Offset(tx, h - margin - 6f), Math.PI.toFloat(), green, greenDeep, leafStroke, 14f + (i % 3) * 2f)
+        }
+        for (i in 0 until 12) {
+            val t = i / 11f
+            val ly = margin + t * (h - 2 * margin)
+            drawLeafSprig(Offset(margin + 6f, ly), -Math.PI.toFloat() / 2f, green, greenDeep, leafStroke, 12f)
+            drawLeafSprig(Offset(w - margin - 6f, ly), Math.PI.toFloat() / 2f, green, greenDeep, leafStroke, 12f)
+        }
+
+        for (i in 0 until 14) {
+            val t = (i + 0.5f) / 14f
+            drawCircle(berry.copy(alpha = 0.85f), 3.2f, Offset(margin + t * (w - 2 * margin), margin + 10f))
+            drawCircle(berry.copy(alpha = 0.75f), 3.0f, Offset(margin + t * (w - 2 * margin), h - margin - 10f))
+        }
+
+        // Twinkly fairy lights along the garland
         val palette = listOf(
-            Color(0xFFFFF4C2), // warm white
-            Color(0xFFFF6B6B), // red
-            Color(0xFF7CFFB2), // green
-            Color(0xFFFFD166), // gold
-            Color(0xFF7EC8FF), // ice blue
-            Color(0xFFFF9CEE)  // soft pink
+            Color(0xFFFFF4C2),
+            Color(0xFFFF6B6B),
+            Color(0xFF7CFFB2),
+            Color(0xFFFFD166),
+            Color(0xFF7EC8FF),
+            Color(0xFFFF9CEE)
         )
         for ((i, slot) in lights.withIndex()) {
             val pos = borderPoint(slot, w, h, margin + 4f)
@@ -137,17 +132,59 @@ private fun DrawScope.drawChristmas(time: Float, isNight: Boolean, lights: List<
             drawCircle(Color.White.copy(alpha = 0.55f * twinkle), r * 0.35f, pos)
         }
     } else {
-        // Day: quieter — soft gold pin dots only
-        for (i in 0 until 16) {
-            val t = (i + 0.5f) / 16f
-            val glow = 0.35f + 0.15f * sin(time * 0.8f + i).toFloat()
-            drawCircle(
-                Color(0xFFFFE082).copy(alpha = 0.45f * glow),
-                2.4f,
-                Offset(margin + t * (w - 2 * margin), margin + 8f)
-            )
+        // Day: solid tinsel border that reads on light skies (no washed-out glow dots)
+        drawTinselBorder(time)
+    }
+}
+
+/** Metallic tinsel ribbon around the frame — high-contrast for daytime skies. */
+private fun DrawScope.drawTinselBorder(time: Float) {
+    val w = size.width
+    val h = size.height
+    val inset = 8f
+    val band = 14f
+    val tinsel = listOf(
+        Color(0xFFC62828), // crimson
+        Color(0xFF1B5E20), // deep green
+        Color(0xFFB8860B), // dark gold
+        Color(0xFF1565C0), // cobalt
+        Color(0xFF6A1B9A)  // plum
+    )
+
+    // Opaque edge bands so tinsel sits on a readable strip
+    drawRect(Color(0xE8F5F0E6), topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w, band + 4f))
+    drawRect(Color(0xE8F5F0E6), topLeft = Offset(0f, h - band - 4f), size = androidx.compose.ui.geometry.Size(w, band + 4f))
+    drawRect(Color(0xE8F5F0E6), topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(band + 4f, h))
+    drawRect(Color(0xE8F5F0E6), topLeft = Offset(w - band - 4f, 0f), size = androidx.compose.ui.geometry.Size(band + 4f, h))
+
+    fun strand(edge: Int, steps: Int) {
+        for (i in 0 until steps) {
+            val t = i / (steps - 1f).coerceAtLeast(1f)
+            val wave = sin(t * Math.PI.toFloat() * 8f + time * 1.2f + edge).toFloat() * 3.5f
+            val c = tinsel[(i + edge * 2) % tinsel.size]
+            val pos = when (edge) {
+                0 -> Offset(inset + t * (w - 2 * inset), inset + band * 0.45f + wave)
+                1 -> Offset(w - inset - band * 0.45f - wave, inset + t * (h - 2 * inset))
+                2 -> Offset(inset + t * (w - 2 * inset), h - inset - band * 0.45f + wave)
+                else -> Offset(inset + band * 0.45f + wave, inset + t * (h - 2 * inset))
+            }
+            // Short glossy dash = tinsel flake
+            val ang = when (edge) {
+                0, 2 -> Math.PI.toFloat() / 2f + wave * 0.08f
+                else -> wave * 0.08f
+            }
+            val len = 7f + (i % 3)
+            val dx = cos(ang) * len
+            val dy = sin(ang) * len
+            drawLine(c.copy(alpha = 0.92f), Offset(pos.x - dx, pos.y - dy), Offset(pos.x + dx, pos.y + dy), 2.6f, StrokeCap.Round)
+            // Specular glint
+            drawCircle(Color.White.copy(alpha = 0.55f), 1.4f, pos)
         }
     }
+    strand(0, 36)
+    strand(1, 28)
+    strand(2, 36)
+    strand(3, 28)
 }
 
 private fun DrawScope.drawLeafSprig(
@@ -203,11 +240,16 @@ private fun DrawScope.drawHalloween(time: Float, isNight: Boolean) {
         drawBat(Offset(w * t, y), 16f + (i % 3) * 3f, Color(0xFF1A1020).copy(alpha = 0.75f), flap)
     }
 
-    // Jack-o glow dots along bottom
-    for (i in 0 until 9) {
-        val t = (i + 0.5f) / 9f
-        val pulse = 0.5f + 0.5f * sin(time * 2.2f + i).toFloat()
-        drawCircle(orange.copy(alpha = 0.55f * pulse), 4f + pulse * 2f, Offset(w * t, h - 18f))
+    // Jack-o'-lantern pumpkin (bottom-centre)
+    val pulse = 0.55f + 0.45f * ((sin(time * 2.0f) + 1f) * 0.5f)
+    drawPumpkin(Offset(w * 0.5f, h - 42f), 28f, pulse, isNight)
+
+    // Soft jack-o glow dots along bottom
+    for (i in 0 until 7) {
+        val t = (i + 0.5f) / 7f
+        if (t in 0.35f..0.65f) continue // leave space for pumpkin
+        val g = 0.5f + 0.5f * sin(time * 2.2f + i).toFloat()
+        drawCircle(orange.copy(alpha = 0.45f * g), 3.5f + g * 1.5f, Offset(w * t, h - 16f))
     }
 }
 
@@ -248,6 +290,64 @@ private fun DrawScope.drawBat(c: Offset, size: Float, color: Color, flap: Float)
         close()
     }
     drawPath(path, color)
+}
+
+/** Classic jack-o'-lantern with stem, ribs, and glowing face. */
+private fun DrawScope.drawPumpkin(c: Offset, r: Float, glow: Float, isNight: Boolean) {
+    val body = Color(0xFFE65100)
+    val bodyDeep = Color(0xFFBF360C)
+    val stem = Color(0xFF33691E)
+    val face = Color(0xFFFFF59D).copy(alpha = if (isNight) 0.55f + 0.4f * glow else 0.35f)
+
+    // Soft glow behind (night)
+    if (isNight) {
+        drawCircle(Color(0xFFFF8A1F).copy(alpha = 0.35f * glow), r * 1.55f, c)
+    }
+
+    // Three lobes
+    drawCircle(bodyDeep, r * 0.78f, Offset(c.x - r * 0.42f, c.y + r * 0.05f))
+    drawCircle(bodyDeep, r * 0.78f, Offset(c.x + r * 0.42f, c.y + r * 0.05f))
+    drawCircle(body, r * 0.92f, c)
+
+    // Stem
+    drawRect(
+        stem,
+        topLeft = Offset(c.x - r * 0.12f, c.y - r * 1.15f),
+        size = androidx.compose.ui.geometry.Size(r * 0.24f, r * 0.38f)
+    )
+    // Leaf curl
+    drawLine(
+        stem,
+        Offset(c.x + r * 0.05f, c.y - r * 1.05f),
+        Offset(c.x + r * 0.35f, c.y - r * 1.25f),
+        3f,
+        StrokeCap.Round
+    )
+
+    // Face cutouts (eyes + smile) lit from within
+    val eyeY = c.y - r * 0.18f
+    val eyePath = Path().apply {
+        moveTo(c.x - r * 0.38f, eyeY + r * 0.12f)
+        lineTo(c.x - r * 0.18f, eyeY - r * 0.22f)
+        lineTo(c.x - r * 0.05f, eyeY + r * 0.12f)
+        close()
+    }
+    val eyePathR = Path().apply {
+        moveTo(c.x + r * 0.05f, eyeY + r * 0.12f)
+        lineTo(c.x + r * 0.18f, eyeY - r * 0.22f)
+        lineTo(c.x + r * 0.38f, eyeY + r * 0.12f)
+        close()
+    }
+    drawPath(eyePath, face)
+    drawPath(eyePathR, face)
+    val smile = Path().apply {
+        moveTo(c.x - r * 0.42f, c.y + r * 0.22f)
+        quadraticTo(c.x, c.y + r * 0.55f, c.x + r * 0.42f, c.y + r * 0.22f)
+        lineTo(c.x + r * 0.28f, c.y + r * 0.22f)
+        quadraticTo(c.x, c.y + r * 0.38f, c.x - r * 0.28f, c.y + r * 0.22f)
+        close()
+    }
+    drawPath(smile, face)
 }
 
 // ── Easter ─────────────────────────────────────────────────────────────────
@@ -386,36 +486,98 @@ private fun DrawScope.drawBonfire(time: Float, isNight: Boolean) {
         )
     )
     // Ember sparks rising from bottom
-    for (i in 0 until 18) {
-        val t = (i + 0.3f) / 18f
-        val rise = ((time * (0.35f + (i % 5) * 0.08f) + i * 0.2f) % 1f)
-        val x = w * t + sin(time * 2f + i).toFloat() * 8f
-        val y = h - 12f - rise * h * 0.35f
+    for (i in 0 until 14) {
+        val t = (i + 0.3f) / 14f
+        val rise = ((time * (0.28f + (i % 5) * 0.06f) + i * 0.2f) % 1f)
+        val x = w * t + sin(time * 1.6f + i).toFloat() * 8f
+        val y = h - 12f - rise * h * 0.28f
         val fade = (1f - rise)
         drawCircle(
-            (if (i % 2 == 0) ember else flame).copy(alpha = 0.55f * fade),
+            (if (i % 2 == 0) ember else flame).copy(alpha = 0.50f * fade),
             2.2f + (1f - rise) * 2f,
             Offset(x, y)
         )
+    }
+
+    // Firework launches — rocket trail up, then burst
+    val fireworkColors = listOf(
+        Color(0xFFFF5252),
+        Color(0xFFFFEB3B),
+        Color(0xFF69F0AE),
+        Color(0xFF40C4FF),
+        Color(0xFFFF80AB),
+        Color(0xFFFFAB40)
+    )
+    for (f in 0 until 5) {
+        val cycle = 3.2f + f * 0.55f
+        val phase = ((time + f * 1.1f) % cycle) / cycle
+        val launchX = w * (0.12f + f * 0.18f)
+        val peakY = h * (0.22f + (f % 3) * 0.08f)
+        val launchY = h - 8f
+        if (phase < 0.45f) {
+            // Ascending rocket + spark trail
+            val t = phase / 0.45f
+            val y = launchY + (peakY - launchY) * t
+            val trail = fireworkColors[f % fireworkColors.size]
+            drawCircle(trail.copy(alpha = 0.9f), 3.2f, Offset(launchX, y))
+            for (k in 1..5) {
+                val ty = y + k * 10f
+                if (ty < launchY) {
+                    drawCircle(trail.copy(alpha = 0.35f * (1f - k / 6f)), 2f, Offset(launchX + sin(time * 8f + k).toFloat() * 2f, ty))
+                }
+            }
+        } else {
+            // Burst
+            val t = ((phase - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            val fade = (1f - t)
+            val radius = 18f + t * 48f
+            val burstColor = fireworkColors[(f + 2) % fireworkColors.size]
+            val spokes = 10 + f
+            for (s in 0 until spokes) {
+                val ang = s * (Math.PI * 2.0 / spokes) + f * 0.2
+                val spark = Offset(
+                    launchX + cos(ang).toFloat() * radius,
+                    peakY + sin(ang).toFloat() * radius * 0.85f + t * 12f
+                )
+                drawCircle(burstColor.copy(alpha = 0.75f * fade), 2.4f + fade, spark)
+                if (s % 2 == 0) {
+                    drawCircle(Color.White.copy(alpha = 0.45f * fade), 1.4f, spark)
+                }
+            }
+            // Secondary inner ring
+            val r2 = radius * 0.45f
+            for (s in 0 until 6) {
+                val ang = s * (Math.PI / 3.0) + time
+                drawCircle(
+                    flame.copy(alpha = 0.55f * fade),
+                    2f,
+                    Offset(launchX + cos(ang).toFloat() * r2, peakY + sin(ang).toFloat() * r2)
+                )
+            }
+        }
     }
 }
 
 private fun DrawScope.drawAutumn(time: Float, isNight: Boolean) {
     val w = size.width
     val h = size.height
-    val leaves = listOf(Color(0xFFD84315), Color(0xFFF9A825), Color(0xFFEF6C00), Color(0xFF8D6E63))
+    val leaves = listOf(Color(0xFFD84315), Color(0xFFF9A825), Color(0xFFEF6C00), Color(0xFF8D6E63), Color(0xFFA1887F))
     val a = if (isNight) 0.38f else 0.28f
     drawRect(
         brush = Brush.verticalGradient(
             listOf(leaves[1].copy(alpha = a * 0.7f), Color.Transparent, Color.Transparent, leaves[0].copy(alpha = a))
         )
     )
-    for (i in 0 until 14) {
-        val drift = ((time * 0.12f + i * 0.17f) % 1f)
-        val x = ((i * 97) % 1000) / 1000f * w
-        val y = -20f + drift * (h + 40f)
-        val rot = time * (0.6f + i * 0.05f) + i
-        drawLeafShape(Offset(x, y), 9f + (i % 4) * 2f, rot, leaves[i % leaves.size].copy(alpha = 0.7f))
+    // Fewer, larger, slower-drifting leaves (not snow-like)
+    for (i in 0 until 8) {
+        val speed = 0.045f + (i % 3) * 0.012f
+        val drift = ((time * speed + i * 0.21f) % 1f)
+        val sway = sin(time * 0.55f + i * 1.1f).toFloat() * 28f
+        val x = ((i * 137) % 1000) / 1000f * w + sway
+        val y = -40f + drift * (h + 80f)
+        val rot = time * (0.22f + i * 0.02f) + i
+        val leafSize = 22f + (i % 4) * 6f
+        drawLeafShape(Offset(x, y), leafSize, rot, leaves[i % leaves.size].copy(alpha = 0.82f))
     }
 }
 
@@ -423,41 +585,23 @@ private fun DrawScope.drawLeafShape(c: Offset, s: Float, rot: Float, color: Colo
     val ux = cos(rot)
     val uy = sin(rot)
     val tip = Offset(c.x + ux * s, c.y + uy * s)
-    val left = Offset(c.x - uy * s * 0.55f, c.y + ux * s * 0.55f)
-    val right = Offset(c.x + uy * s * 0.55f, c.y - ux * s * 0.55f)
+    val left = Offset(c.x - uy * s * 0.62f, c.y + ux * s * 0.62f)
+    val right = Offset(c.x + uy * s * 0.62f, c.y - ux * s * 0.62f)
+    val base = Offset(c.x - ux * s * 0.35f, c.y - uy * s * 0.35f)
     val path = Path().apply {
-        moveTo(c.x - ux * s * 0.3f, c.y - uy * s * 0.3f)
+        moveTo(base.x, base.y)
         quadraticTo(left.x, left.y, tip.x, tip.y)
-        quadraticTo(right.x, right.y, c.x - ux * s * 0.3f, c.y - uy * s * 0.3f)
+        quadraticTo(right.x, right.y, base.x, base.y)
         close()
     }
     drawPath(path, color)
-}
-
-private fun DrawScope.drawSolstice(time: Float, isNight: Boolean) {
-    val w = size.width
-    val h = size.height
-    val ice = Color(0xFFB3E5FC)
-    val gold = Color(0xFFFFE082)
-    val a = if (isNight) 0.40f else 0.22f
-    // Subtle cool rim
-    drawRect(
-        brush = Brush.radialGradient(
-            listOf(Color.Transparent, Color.Transparent, ice.copy(alpha = a)),
-            center = Offset(w * 0.5f, h * 0.5f),
-            radius = hypotSafe(w, h) * 0.62f
-        )
-    )
-    // Thin pale gold solstice arc along top
-    val pulse = 0.45f + 0.25f * sin(time * 0.7f).toFloat()
-    drawArc(
-        color = gold.copy(alpha = pulse * if (isNight) 0.55f else 0.35f),
-        startAngle = 200f,
-        sweepAngle = 140f,
-        useCenter = false,
-        topLeft = Offset(w * 0.15f, -h * 0.05f),
-        size = androidx.compose.ui.geometry.Size(w * 0.7f, h * 0.22f),
-        style = Stroke(width = 2.4f, cap = StrokeCap.Round)
+    // Stem vein so it reads as a leaf, not a flake
+    drawLine(
+        Color(0xFF5D4037).copy(alpha = 0.45f),
+        base,
+        tip,
+        1.6f,
+        StrokeCap.Round
     )
 }
 
@@ -493,6 +637,3 @@ private fun borderPoint(slot: LightSlot, w: Float, h: Float, inset: Float): Offs
         else -> Offset(inset, inset + slot.t * spanH) // left
     }
 }
-
-private fun hypotSafe(w: Float, h: Float): Float =
-    kotlin.math.sqrt((w * w + h * h).toDouble()).toFloat()

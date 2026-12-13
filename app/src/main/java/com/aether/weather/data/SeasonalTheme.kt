@@ -13,7 +13,7 @@ enum class SeasonalThemeMode {
 
 /**
  * Seasonal theme packs (border/FX overlays only).
- * No Pride pack by product preference.
+ * No Pride pack by product preference. Solstice removed from Dec packs.
  */
 enum class SeasonalThemePack {
     Off,
@@ -23,8 +23,7 @@ enum class SeasonalThemePack {
     NewYear,
     Valentines,
     BonfireNight,
-    AutumnLeaves,
-    WinterSolstice
+    AutumnLeaves
 }
 
 data class SeasonalPackInfo(
@@ -43,8 +42,7 @@ object SeasonalThemeCatalog {
         SeasonalPackInfo(SeasonalThemePack.NewYear, "New Year", "26 Dec–5 Jan"),
         SeasonalPackInfo(SeasonalThemePack.Valentines, "Valentine’s", "Feb"),
         SeasonalPackInfo(SeasonalThemePack.BonfireNight, "Bonfire Night", "1–10 Nov"),
-        SeasonalPackInfo(SeasonalThemePack.AutumnLeaves, "Autumn", "Sep–Nov*"),
-        SeasonalPackInfo(SeasonalThemePack.WinterSolstice, "Solstice", "20–23 Dec")
+        SeasonalPackInfo(SeasonalThemePack.AutumnLeaves, "Autumn", "Sep–Nov*")
     )
 
     fun info(pack: SeasonalThemePack): SeasonalPackInfo? =
@@ -60,7 +58,7 @@ object SeasonalThemeCatalog {
 /**
  * UK-oriented seasonal calendar.
  * Priority when ranges overlap (Auto): Valentine’s → Easter → Halloween →
- * Bonfire → Autumn → New Year → Christmas → Winter Solstice → Off.
+ * Bonfire → Autumn → New Year → Christmas → Off.
  */
 object SeasonalCalendar {
     fun resolve(date: LocalDate = LocalDate.now()): SeasonalThemePack {
@@ -89,11 +87,8 @@ object SeasonalCalendar {
         if (m == Month.DECEMBER && d >= 26) return SeasonalThemePack.NewYear
         if (m == Month.JANUARY && d <= 5) return SeasonalThemePack.NewYear
 
-        // Christmas — 1–25 Dec (covers most of Dec including solstice window)
+        // Christmas — 1–25 Dec
         if (m == Month.DECEMBER && d in 1..25) return SeasonalThemePack.Christmas
-
-        // Winter Solstice — only if somehow outside Christmas (kept for completeness)
-        if (m == Month.DECEMBER && d in 20..23) return SeasonalThemePack.WinterSolstice
 
         return SeasonalThemePack.Off
     }
