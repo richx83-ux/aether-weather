@@ -173,7 +173,9 @@ data class UserSettings(
     val fixedLatitude: Double = 51.5074,
     val fixedLongitude: Double = -0.1278,
     /** When true, storm lightning pulses the device torch (default off). */
-    val flashTorchWithLightning: Boolean = false
+    val flashTorchWithLightning: Boolean = false,
+    /** Seasonal border/FX: Auto by date, or Off. Never replaces weather sky. */
+    val seasonalThemeMode: SeasonalThemeMode = SeasonalThemeMode.Auto
 )
 
 sealed interface WeatherUiStatus {

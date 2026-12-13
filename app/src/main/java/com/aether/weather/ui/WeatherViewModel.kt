@@ -7,6 +7,9 @@ import com.aether.weather.data.AtmosphereState
 import com.aether.weather.data.DayForecast
 import com.aether.weather.data.GeoPlace
 import com.aether.weather.data.LocationMode
+import com.aether.weather.data.SeasonalCalendar
+import com.aether.weather.data.SeasonalThemeMode
+import com.aether.weather.data.SeasonalThemePack
 import com.aether.weather.data.SettingsStore
 import com.aether.weather.data.TempUnit
 import com.aether.weather.data.UserSettings
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class AetherScreen { Landing, Forecast }
 
@@ -49,7 +53,12 @@ data class AetherUiState(
         WeatherFeel.Clear
     ),
     val atmospherePreviewKind: AtmospherePreviewKind = AtmospherePreviewKind.Live,
-    val atmospherePreviewNight: Boolean = false
+    val atmospherePreviewNight: Boolean = false,
+    /**
+     * Session-only seasonal pack preview while Settings is open.
+     * null = follow Auto/Off mode (no forced preview).
+     */
+    val seasonalPreviewPack: SeasonalThemePack? = null
 ) {
     /**
      * Landing pager: page 0 = live Now + today (combined);
@@ -85,6 +94,19 @@ data class AetherUiState(
                 WeatherMapping.previewAtmosphere(WeatherFeel.Blizzard, atmospherePreviewNight)
             AtmospherePreviewKind.Storm ->
                 WeatherMapping.previewAtmosphere(WeatherFeel.Storm, atmospherePreviewNight)
+        }
+
+    /**
+     * Active seasonal overlay pack. Settings preview overrides; otherwise Auto
+     * resolves from device date, or Off.
+     */
+    val displayedSeasonalPack: SeasonalThemePack
+        get() {
+            seasonalPreviewPack?.let { return it }
+            return when (settings.seasonalThemeMode) {
+                SeasonalThemeMode.Off -> SeasonalThemePack.Off
+                SeasonalThemeMode.Auto -> SeasonalCalendar.resolve(LocalDate.now())
+            }
         }
 }
 
@@ -247,7 +269,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         it.copy(
             settingsOpen = true,
             atmospherePreviewKind = AtmospherePreviewKind.Live,
-            atmospherePreviewNight = false
+            atmospherePreviewNight = false,
+            seasonalPreviewPack = null
         )
     }
 
@@ -255,7 +278,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         it.copy(
             settingsOpen = false,
             placeSuggestions = emptyList(),
-            atmospherePreviewKind = AtmospherePreviewKind.Live
+            atmospherePreviewKind = AtmospherePreviewKind.Live,
+            seasonalPreviewPack = null
         )
     }
 
@@ -277,6 +301,17 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun setFlashTorchWithLightning(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setFlashTorchWithLightning(enabled) }
+    }
+
+    fun setSeasonalThemeMode(mode: SeasonalThemeMode) {
+        viewModelScope.launch { settingsStore.setSeasonalThemeMode(mode) }
+        // Clear pack preview so Auto/Off takes effect immediately while sheet is open.
+        _state.update { it.copy(seasonalPreviewPack = null) }
+    }
+
+    /** Session-only pack preview (Settings); does not persist. */
+    fun setSeasonalPreviewPack(pack: SeasonalThemePack) {
+        _state.update { it.copy(seasonalPreviewPack = pack) }
     }
 
     fun onPlaceQuery(query: String) {

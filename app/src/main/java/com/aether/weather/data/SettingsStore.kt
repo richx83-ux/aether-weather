@@ -18,6 +18,7 @@ class SettingsStore(private val context: Context) {
     private val latKey = doublePreferencesKey("fixed_lat")
     private val lonKey = doublePreferencesKey("fixed_lon")
     private val flashTorchKey = booleanPreferencesKey("flash_torch_with_lightning")
+    private val seasonalThemeModeKey = stringPreferencesKey("seasonal_theme_mode")
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         UserSettings(
@@ -32,7 +33,11 @@ class SettingsStore(private val context: Context) {
             fixedPlaceName = prefs[placeNameKey] ?: "London",
             fixedLatitude = prefs[latKey] ?: 51.5074,
             fixedLongitude = prefs[lonKey] ?: -0.1278,
-            flashTorchWithLightning = prefs[flashTorchKey] ?: false
+            flashTorchWithLightning = prefs[flashTorchKey] ?: false,
+            seasonalThemeMode = when (prefs[seasonalThemeModeKey]) {
+                "off" -> SeasonalThemeMode.Off
+                else -> SeasonalThemeMode.Auto
+            }
         )
     }
 
@@ -46,6 +51,15 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setFlashTorchWithLightning(enabled: Boolean) {
         context.dataStore.edit { it[flashTorchKey] = enabled }
+    }
+
+    suspend fun setSeasonalThemeMode(mode: SeasonalThemeMode) {
+        context.dataStore.edit {
+            it[seasonalThemeModeKey] = when (mode) {
+                SeasonalThemeMode.Off -> "off"
+                SeasonalThemeMode.Auto -> "auto"
+            }
+        }
     }
 
     suspend fun setFixedPlace(place: GeoPlace) {

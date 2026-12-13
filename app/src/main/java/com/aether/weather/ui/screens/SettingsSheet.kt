@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.aether.weather.data.GeoPlace
 import com.aether.weather.data.LocationMode
+import com.aether.weather.data.SeasonalThemeCatalog
+import com.aether.weather.data.SeasonalThemeMode
+import com.aether.weather.data.SeasonalThemePack
 import com.aether.weather.data.TempUnit
 import com.aether.weather.ui.AetherUiState
 import com.aether.weather.ui.AtmospherePreviewKind
@@ -48,6 +51,7 @@ import com.aether.weather.ui.atmosphere.snowShelf
 import com.aether.weather.ui.theme.Ink
 import com.aether.weather.ui.theme.InkMuted
 import com.aether.weather.ui.theme.InkSoft
+import java.time.LocalDate
 import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,7 +65,9 @@ fun SettingsOverlay(
     onPickPlace: (GeoPlace) -> Unit,
     onAtmospherePreview: (AtmospherePreviewKind) -> Unit,
     onAtmospherePreviewNight: (Boolean) -> Unit,
-    onFlashTorchWithLightning: (Boolean) -> Unit
+    onFlashTorchWithLightning: (Boolean) -> Unit,
+    onSeasonalThemeMode: (SeasonalThemeMode) -> Unit,
+    onSeasonalPreviewPack: (SeasonalThemePack) -> Unit
 ) {
     val context = LocalContext.current
     val hasFlash = remember(context) { TorchController.deviceHasFlash(context) }
@@ -86,7 +92,7 @@ fun SettingsOverlay(
         val sheetShelfId = remember { "settings-sheet-${UUID.randomUUID()}" }
         val screenH = LocalConfiguration.current.screenHeightDp.dp
         // Cap sheet so ~half the sky stays visible for Background live preview.
-        val sheetMax = (screenH * 0.48f).coerceIn(280.dp, 420.dp)
+        val sheetMax = (screenH * 0.52f).coerceIn(300.dp, 460.dp)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -283,6 +289,59 @@ fun SettingsOverlay(
             }
 
             Spacer(Modifier.height(12.dp))
+            SectionLabel("Seasonal")
+            Text(
+                "Border & lights only — weather sky stays. Auto uses device date.",
+                color = InkMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 6.dp)
+            )
+            SegmentedTwo(
+                left = "Auto",
+                right = "Off",
+                leftSelected = state.settings.seasonalThemeMode == SeasonalThemeMode.Auto,
+                onLeft = { onSeasonalThemeMode(SeasonalThemeMode.Auto) },
+                onRight = { onSeasonalThemeMode(SeasonalThemeMode.Off) }
+            )
+            val year = remember { LocalDate.now().year }
+            val easterRange = remember(year) { SeasonalThemeCatalog.easterRangeLabel(year) }
+            val activePack = state.displayedSeasonalPack
+            Text(
+                when {
+                    state.seasonalPreviewPack != null ->
+                        "Preview — Done returns to ${if (state.settings.seasonalThemeMode == SeasonalThemeMode.Auto) "Auto" else "Off"}."
+                    state.settings.seasonalThemeMode == SeasonalThemeMode.Off ->
+                        "Seasonal overlays off."
+                    else -> {
+                        val info = SeasonalThemeCatalog.info(activePack)
+                        if (info != null) "Now: ${info.title} (${info.rangeLabel})"
+                        else "Now: none for today’s date."
+                    }
+                },
+                color = InkMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SeasonalThemeCatalog.previewPacks.forEach { info ->
+                    val range = if (info.pack == SeasonalThemePack.Easter) easterRange else info.rangeLabel
+                    val selected = state.seasonalPreviewPack == info.pack ||
+                        (state.seasonalPreviewPack == null &&
+                            state.settings.seasonalThemeMode == SeasonalThemeMode.Auto &&
+                            activePack == info.pack)
+                    SeasonalPackChip(
+                        title = info.title,
+                        range = range,
+                        selected = selected,
+                        onClick = { onSeasonalPreviewPack(info.pack) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
             Text(
                 "Open-Meteo · CC BY 4.0",
                 color = InkSoft,
@@ -290,6 +349,35 @@ fun SettingsOverlay(
             )
             Spacer(Modifier.height(14.dp))
         }
+    }
+}
+
+@Composable
+private fun SeasonalPackChip(
+    title: String,
+    range: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Ink else Color.White)
+            .border(1.dp, if (selected) Ink else Color(0x1F1A2233), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            title,
+            color = if (selected) Color.White else Ink,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 12.sp
+        )
+        Text(
+            range,
+            color = if (selected) Color.White.copy(alpha = 0.75f) else InkMuted,
+            fontSize = 10.sp
+        )
     }
 }
 

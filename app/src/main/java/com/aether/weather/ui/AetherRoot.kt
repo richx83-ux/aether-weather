@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aether.weather.ui.atmosphere.AtmosphereBackdrop
 import com.aether.weather.ui.atmosphere.LocalSettlingSnow
 import com.aether.weather.ui.atmosphere.LocalSnowShelfRegistry
+import com.aether.weather.ui.atmosphere.SeasonalThemeOverlay
 import com.aether.weather.ui.atmosphere.SettlingSnowHost
 import com.aether.weather.ui.atmosphere.rememberSettlingSnowController
 import com.aether.weather.ui.atmosphere.rememberSnowShelfRegistry
@@ -31,6 +32,7 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
     val colors = inkColors(sky.lightInk)
     val snowShelves = rememberSnowShelfRegistry()
     val settlingSnow = rememberSettlingSnowController()
+    val seasonalPack = state.displayedSeasonalPack
 
     // System back from 10-day → landing Now (alongside top-left Now control).
     BackHandler(enabled = state.screen == AetherScreen.Forecast && !state.settingsOpen) {
@@ -49,6 +51,12 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
             AtmosphereBackdrop(
                 state = sky,
                 flashTorchWithLightning = state.settings.flashTorchWithLightning
+            )
+
+            // Seasonal border/FX only — never replaces the weather atmosphere.
+            SeasonalThemeOverlay(
+                pack = seasonalPack,
+                isNight = sky.isNight
             )
 
             SettlingSnowHost(
@@ -86,7 +94,9 @@ fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
                     onPickPlace = viewModel::pickPlace,
                     onAtmospherePreview = viewModel::setAtmospherePreview,
                     onAtmospherePreviewNight = viewModel::setAtmospherePreviewNight,
-                    onFlashTorchWithLightning = viewModel::setFlashTorchWithLightning
+                    onFlashTorchWithLightning = viewModel::setFlashTorchWithLightning,
+                    onSeasonalThemeMode = viewModel::setSeasonalThemeMode,
+                    onSeasonalPreviewPack = viewModel::setSeasonalPreviewPack
                 )
             }
 
