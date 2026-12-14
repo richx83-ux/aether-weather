@@ -133,14 +133,14 @@ data class WeatherBundle(
     val timezone: String,
     val fetchedAtMillis: Long,
     val current: CurrentWeather,
-    /** Next hours from now (spans midnight); landing shows first 12. */
+    /** Next hours from now (spans midnight); landing Now shows first 24. */
     val nextHours: List<HourForecast>,
     val days: List<DayForecast>
 ) {
     fun hoursForLanding(focusedDayIndex: Int?): List<HourForecast> {
-        // Now: rolling next 12 hours. Selected day: full local day (00–23 / all available).
-        if (focusedDayIndex == null) return nextHours.take(12)
-        val day = days.getOrNull(focusedDayIndex) ?: return nextHours.take(12)
+        // Now: rolling next 24 hours. Selected day: full local day (00–23 / all available).
+        if (focusedDayIndex == null) return nextHours.take(24)
+        val day = days.getOrNull(focusedDayIndex) ?: return nextHours.take(24)
         return day.hours.sortedBy { it.epochMillis }
     }
 }

@@ -170,7 +170,7 @@ fun LandingScreen(
             beyondViewportPageCount = 1,
             userScrollEnabled = true
         ) { page ->
-            // null = Now/today hero + next 12h; page k≥1 → calendar days[k].
+            // null = Now/today hero + next 24h; page k≥1 → calendar days[k].
             val focusedDay = if (page == 0) null else page
             LandingDayPage(
                 weather = weather,
@@ -407,7 +407,7 @@ private fun LandingDayPage(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        if (day == null) "Next 12 hours" else "All day",
+                        if (day == null) "Next 24 hours" else "All day",
                         color = colors.primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
