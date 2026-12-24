@@ -15,21 +15,26 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import com.aether.weather.data.AtmosphereState
 import com.aether.weather.data.WeatherFeel
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Sky Window–inspired drifting cumulus:
- * far / mid / near parallax, structured multi-lobe silhouette (flat base + crown),
- * lit tops / shaded underbelly. Density + wind from forecast.
+ * Multi-layer drifting cumulus lit as volumes:
+ * sun by day, weaker cool moon light by night, flatter grey lids for
+ * overcast / rain / snow / storm. Far cloud pales into the horizon;
+ * near cloud stays more solid. Structured flat base + crown — not blobs.
  */
 @Composable
 fun DriftingCloudLayer(
     state: AtmosphereState,
+    lightX: Float,
+    lightY: Float,
     modifier: Modifier = Modifier
 ) {
     if (state.cloudDensity < 0.04f) return
@@ -80,7 +85,7 @@ fun DriftingCloudLayer(
             }
     ) {
         if (tick >= 0 && size.width > 1f) {
-            sim.draw(this)
+            sim.draw(this, lightX, lightY)
         }
     }
 }
@@ -102,6 +107,7 @@ private class CloudField {
     private var heavy = false
     private var night = false
     private var cirrus = false
+    private var feel = WeatherFeel.Cloudy
     private var layoutKey = ""
 
     fun isActive(): Boolean = density >= 0.04f
@@ -117,6 +123,7 @@ private class CloudField {
         this.wind = wind.coerceIn(0.05f, 1f)
         this.heavy = heavy
         this.night = night
+        this.feel = feel
         this.cirrus = feel == WeatherFeel.Clear || feel == WeatherFeel.Night
         val key = "${(this.density * 20).toInt()}|$heavy|$night|$cirrus|${feel.name}"
         if (key != layoutKey) {
@@ -143,14 +150,14 @@ private class CloudField {
                 else -> 2
             }
             val yBase = when (layer) {
-                0 -> 0.18f + rng.nextFloat() * 0.22f
+                0 -> 0.16f + rng.nextFloat() * 0.20f
                 1 -> 0.26f + rng.nextFloat() * 0.28f
-                else -> 0.34f + rng.nextFloat() * 0.30f
+                else -> 0.36f + rng.nextFloat() * 0.30f
             }
             val scaleMul = when (layer) {
-                0 -> 0.55f + rng.nextFloat() * 0.25f
+                0 -> 0.50f + rng.nextFloat() * 0.22f
                 1 -> 0.75f + rng.nextFloat() * 0.35f
-                else -> 0.95f + rng.nextFloat() * 0.45f
+                else -> 1.00f + rng.nextFloat() * 0.48f
             }
             clouds += CloudSprite(
                 x = rng.nextFloat(),
@@ -179,10 +186,13 @@ private class CloudField {
         }
     }
 
-    fun draw(scope: DrawScope) {
+    fun draw(scope: DrawScope, lightX: Float, lightY: Float) {
         if (!isActive()) return
         val w = scope.size.width
         val h = scope.size.height
+        val flatLid = heavy || feel == WeatherFeel.Rain || feel == WeatherFeel.Snow ||
+            feel == WeatherFeel.Storm || feel == WeatherFeel.Blizzard ||
+            (feel == WeatherFeel.Cloudy && density >= 0.72f)
         for (layer in 0..2) {
             for (c in clouds) {
                 if (c.layer != layer) continue
@@ -191,29 +201,40 @@ private class CloudField {
                 val baseR = (minOf(w, h) * 0.075f) * c.scale *
                     (if (heavy) 1.12f else 1f) *
                     (0.85f + density * 0.25f)
+                val horizon = (cy / h).coerceIn(0f, 1f)
                 val layerAlpha = when {
                     night -> when (layer) {
-                        0 -> 0.22f + density * 0.12f
-                        1 -> 0.28f + density * 0.14f
-                        else -> 0.34f + density * 0.16f
+                        0 -> 0.18f + density * 0.10f
+                        1 -> 0.26f + density * 0.12f
+                        else -> 0.34f + density * 0.14f
                     }
                     else -> when (layer) {
-                        0 -> 0.42f + density * 0.16f
-                        1 -> 0.52f + density * 0.20f
-                        else -> 0.62f + density * 0.24f
+                        0 -> 0.32f + density * 0.12f
+                        1 -> 0.50f + density * 0.18f
+                        else -> 0.64f + density * 0.22f
                     }
-                }.coerceAtMost(if (night) 0.55f else 0.92f)
-                drawCumulus(
+                }.coerceAtMost(if (night) 0.52f else 0.90f)
+                // Far cloud softens toward the horizon; near stays more solid.
+                val depthFade = when (layer) {
+                    0 -> (0.82f - horizon * 0.28f).coerceIn(0.48f, 0.82f)
+                    1 -> (0.94f - horizon * 0.10f).coerceIn(0.82f, 0.94f)
+                    else -> 1f
+                }
+                drawLitCumulus(
                     scope = scope,
                     center = Offset(cx, cy),
                     baseR = baseR,
                     lobeCount = c.lobeCount,
                     seed = c.seed,
                     flatness = c.flatness,
-                    alpha = layerAlpha,
+                    alpha = layerAlpha * depthFade,
                     night = night,
                     heavy = heavy,
-                    cirrus = cirrus
+                    cirrus = cirrus,
+                    flatLid = flatLid,
+                    layer = layer,
+                    light = Offset(lightX * w, lightY * h),
+                    horizon = horizon
                 )
             }
         }
@@ -221,9 +242,10 @@ private class CloudField {
 }
 
 /**
- * Structured cumulus: wide flat bank + crown lobes (not a ring of soft circles).
+ * Structured cumulus volume: flat readable base, crown lobes,
+ * light face toward the sun/moon and a cooler shade face opposite.
  */
-private fun drawCumulus(
+private fun drawLitCumulus(
     scope: DrawScope,
     center: Offset,
     baseR: Float,
@@ -233,61 +255,84 @@ private fun drawCumulus(
     alpha: Float,
     night: Boolean,
     heavy: Boolean,
-    cirrus: Boolean
+    cirrus: Boolean,
+    flatLid: Boolean,
+    layer: Int,
+    light: Offset,
+    horizon: Float
 ) {
+    if (alpha < 0.04f) return
     val rng = Random(seed)
-    val body = when {
-        night && heavy -> Color(0xFF3A4054)
-        night -> Color(0xFF4A5168)
-        heavy -> Color(0xFFA8B0C4)
-        cirrus -> Color(0xFFF4F8FF)
-        else -> Color(0xFFF0F4FA)
+    val palette = cloudPalette(night, heavy, cirrus, flatLid, layer, horizon)
+    val body = palette.body
+    val lit = palette.lit
+    val shade = palette.shade
+
+    val dx = light.x - center.x
+    val dy = light.y - center.y
+    val dist = hypot(dx, dy).coerceAtLeast(1f)
+    val lx = dx / dist
+    val ly = dy / dist
+    // Directional contrast: full on partly-cloudy day; weaker at night;
+    // overcast / rain / snow / storm stay flatter.
+    val contrast = when {
+        flatLid && night -> 0.34f
+        flatLid -> 0.28f
+        night -> 0.50f
+        else -> 1f
     }
-    val lit = when {
-        night -> Color(0xFF7A8298)
-        heavy -> Color(0xFFD5DBE8)
-        else -> Color(0xFFFFFFFF)
-    }
-    val shade = when {
-        night && heavy -> Color(0xFF222634)
-        night -> Color(0xFF2C3244)
-        heavy -> Color(0xFF6E7690)
-        else -> Color(0xFF9AA4B8)
-    }
+    val lightShift = baseR * (if (cirrus) 0.22f else 0.38f) * contrast
 
     val halfW = baseR * flatness * (if (cirrus) 1.35f else 1.55f)
     val bankH = baseR * (if (cirrus) 0.32f else 0.42f)
+    val farSoft = layer == 0
 
-    // --- Underside shade strip (flat belly) ---
+    // Underside shade, pushed away from the light so the belly reads as volume.
     scope.drawOval(
-        color = shade.copy(alpha = alpha * (if (night) 0.55f else 0.5f)),
-        topLeft = Offset(center.x - halfW * 0.95f, center.y - bankH * 0.15f),
-        size = Size(halfW * 1.9f, bankH * 1.15f)
+        color = shade.copy(alpha = alpha * (if (night) 0.58f else 0.52f) * (if (flatLid) 0.85f else 1f)),
+        topLeft = Offset(
+            center.x - halfW * 0.95f - lx * lightShift * 0.35f,
+            center.y - bankH * 0.05f - ly * lightShift * 0.15f + bankH * 0.12f
+        ),
+        size = Size(halfW * 1.9f, bankH * 1.2f)
     )
 
-    // --- Body bank (wide oval core) ---
+    // Body bank — horizontal light-to-shade plus a readable flat base.
     scope.drawOval(
-        brush = Brush.verticalGradient(
+        brush = Brush.linearGradient(
             colors = listOf(
-                body.copy(alpha = alpha * 0.92f),
-                body.copy(alpha = alpha * 0.75f),
-                shade.copy(alpha = alpha * 0.55f)
+                lit.copy(alpha = alpha * (0.55f + 0.28f * contrast)),
+                body.copy(alpha = alpha * 0.90f),
+                shade.copy(alpha = alpha * (0.62f + 0.12f * (1f - contrast)))
             ),
-            startY = center.y - bankH,
-            endY = center.y + bankH * 0.85f
+            start = Offset(center.x + lx * halfW, center.y + ly * bankH),
+            end = Offset(center.x - lx * halfW, center.y - ly * bankH + bankH)
         ),
         topLeft = Offset(center.x - halfW * 0.88f, center.y - bankH * 0.55f),
         size = Size(halfW * 1.76f, bankH * 1.35f)
     )
 
-    // --- Crown lobes along the top ridge (deterministic silhouette) ---
+    // Flat base strip so the cumulus sits on a line, not a puff.
+    if (!cirrus) {
+        scope.drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    shade.copy(alpha = alpha * 0.15f),
+                    shade.copy(alpha = alpha * (if (flatLid) 0.55f else 0.72f))
+                ),
+                startY = center.y + bankH * 0.15f,
+                endY = center.y + bankH * 0.95f
+            ),
+            topLeft = Offset(center.x - halfW * 0.82f, center.y + bankH * 0.18f),
+            size = Size(halfW * 1.64f, bankH * 0.72f)
+        )
+    }
+
     val lobes = if (cirrus) lobeCount.coerceIn(3, 4) else lobeCount.coerceIn(5, 7)
     for (i in 0 until lobes) {
         val t = if (lobes == 1) 0.5f else i / (lobes - 1f)
-        // Slight uneven spacing for organic crown
         val jitter = (rng.nextFloat() - 0.5f) * 0.06f
         val ox = (-0.85f + (t + jitter) * 1.7f) * halfW * 0.92f
-        // End lobes sit lower; center lobes rise (classic cumulus mound)
         val rise = sin(t * Math.PI.toFloat()) * baseR * (if (cirrus) 0.35f else 0.55f)
         val oy = -bankH * 0.35f - rise
         val r = baseR * when {
@@ -295,55 +340,61 @@ private fun drawCumulus(
             i == 0 || i == lobes - 1 -> 0.38f + rng.nextFloat() * 0.1f
             else -> 0.48f + rng.nextFloat() * 0.18f
         }
-        // Shade lower half of lobe
+        val lobe = center + Offset(ox, oy)
+        val lobeR = if (farSoft) r * 1.08f else r
+
+        // Shade mass on the anti-light side
         scope.drawCircle(
-            color = shade.copy(alpha = alpha * 0.35f),
-            radius = r * 0.95f,
-            center = center + Offset(ox, oy + r * 0.35f)
+            color = shade.copy(alpha = alpha * (0.28f + 0.18f * contrast)),
+            radius = lobeR * 0.96f,
+            center = lobe + Offset(-lx * lobeR * 0.28f, -ly * lobeR * 0.22f + lobeR * 0.22f)
         )
-        // Body lobe
+        // Body with the highlight origin shifted toward the light
+        val hi = lobe + Offset(lx * lobeR * 0.32f * contrast, ly * lobeR * 0.28f * contrast - lobeR * 0.12f)
         scope.drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    body.copy(alpha = alpha * 0.98f),
-                    body.copy(alpha = alpha * 0.7f),
-                    body.copy(alpha = alpha * 0.15f)
+                    lit.copy(alpha = alpha * (0.55f + 0.40f * contrast)),
+                    body.copy(alpha = alpha * 0.92f),
+                    body.copy(alpha = alpha * if (farSoft) 0.08f else 0.18f)
                 ),
-                center = center + Offset(ox, oy - r * 0.2f),
-                radius = r * 1.2f
+                center = hi,
+                radius = lobeR * if (farSoft) 1.35f else 1.18f
             ),
-            radius = r,
-            center = center + Offset(ox, oy)
+            radius = lobeR,
+            center = lobe
         )
-        // Lit crown highlight
-        if (!night || !cirrus) {
+        // Lit rim on the sun/moon face
+        if (contrast > 0.3f) {
             scope.drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        lit.copy(alpha = alpha * (if (night) 0.28f else 0.72f)),
+                        lit.copy(alpha = alpha * (if (night) 0.32f else 0.78f) * contrast),
                         lit.copy(alpha = 0f)
                     ),
-                    center = center + Offset(ox - r * 0.12f, oy - r * 0.45f),
-                    radius = r * 0.65f
+                    center = lobe + Offset(lx * lobeR * 0.42f, ly * lobeR * 0.38f - lobeR * 0.18f),
+                    radius = lobeR * 0.62f
                 ),
-                radius = r * 0.55f,
-                center = center + Offset(ox - r * 0.1f, oy - r * 0.4f)
+                radius = lobeR * 0.52f,
+                center = lobe + Offset(lx * lobeR * 0.22f, ly * lobeR * 0.18f - lobeR * 0.22f)
             )
         }
     }
 
-    // Soft side bolsters so the bank doesn’t look like a single oval
     if (!cirrus) {
         for (side in listOf(-1f, 1f)) {
             val ox = side * halfW * 0.72f
             val r = baseR * 0.4f
+            val sideLit = (side * lx) > 0f
+            val tone = if (sideLit) lit else shade
             scope.drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        body.copy(alpha = alpha * 0.85f),
+                        tone.copy(alpha = alpha * if (sideLit) 0.55f + 0.25f * contrast else 0.55f),
+                        body.copy(alpha = alpha * 0.35f),
                         body.copy(alpha = 0f)
                     ),
-                    center = center + Offset(ox, -bankH * 0.1f),
+                    center = center + Offset(ox + lx * r * 0.2f, -bankH * 0.1f),
                     radius = r * 1.3f
                 ),
                 radius = r,
@@ -351,4 +402,60 @@ private fun drawCumulus(
             )
         }
     }
+}
+
+private data class CloudPalette(val body: Color, val lit: Color, val shade: Color)
+
+private fun cloudPalette(
+    night: Boolean,
+    heavy: Boolean,
+    cirrus: Boolean,
+    flatLid: Boolean,
+    layer: Int,
+    horizon: Float
+): CloudPalette {
+    val raw = when {
+        night && (heavy || flatLid) -> CloudPalette(
+            body = Color(0xFF3A4054),
+            lit = Color(0xFF6A738C),
+            shade = Color(0xFF222634)
+        )
+        night -> CloudPalette(
+            body = Color(0xFF4A5168),
+            lit = Color(0xFF8A96B4), // cool moonlit face
+            shade = Color(0xFF2C3244)
+        )
+        heavy || flatLid -> CloudPalette(
+            body = Color(0xFFA4ACB8),
+            lit = Color(0xFFC8CED6),
+            shade = Color(0xFF6C7484)
+        )
+        cirrus -> CloudPalette(
+            body = Color(0xFFF4F8FF),
+            lit = Color(0xFFFFFFFF),
+            shade = Color(0xFFB7C2D4)
+        )
+        else -> CloudPalette(
+            body = Color(0xFFF0F4FA),
+            lit = Color(0xFFFFF8EE), // warm sunlit crown
+            shade = Color(0xFF8E9AAE)
+        )
+    }
+    // Far layer picks up horizon haze: paler by day, slightly lifted at night.
+    val hazeAmt = when (layer) {
+        0 -> 0.28f + horizon * 0.22f
+        1 -> 0.08f + horizon * 0.08f
+        else -> 0f
+    }
+    if (hazeAmt <= 0.01f) return raw
+    val haze = when {
+        night -> Color(0xFF6A7388)
+        heavy || flatLid -> Color(0xFFD0D5DC)
+        else -> Color(0xFFF7F4EE)
+    }
+    return CloudPalette(
+        body = lerp(raw.body, haze, hazeAmt),
+        lit = lerp(raw.lit, haze, hazeAmt * 0.7f),
+        shade = lerp(raw.shade, haze, hazeAmt * 0.45f)
+    )
 }

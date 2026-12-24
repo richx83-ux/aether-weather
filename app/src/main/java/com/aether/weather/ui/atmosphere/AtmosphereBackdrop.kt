@@ -226,8 +226,14 @@ fun AtmosphereBackdrop(
             }
         }
 
-        // Multi-layer drifting cumulus (under precip when wet).
-        DriftingCloudLayer(state = state, modifier = Modifier.fillMaxSize())
+        // Multi-layer drifting cumulus, lit from the sun or moon (under precip).
+        val cloudLight = cloudLightFor(state)
+        DriftingCloudLayer(
+            state = state,
+            lightX = cloudLight.first,
+            lightY = cloudLight.second,
+            modifier = Modifier.fillMaxSize()
+        )
 
         // Soft mist bands for fog codes (above light clouds, under precip).
         FogMistLayer(state = state, modifier = Modifier.fillMaxSize())
@@ -360,6 +366,16 @@ private fun DrawScope.drawStormLightningBolts(alpha: Float) {
             lineTo(mid.x + w * 0.03f, mid.y + h * 0.16f)
         }
         drawPath(fork, Color(0xFFFFF0A0).copy(alpha = alpha * 0.75f), style = stroke)
+    }
+}
+
+/** Normalized light position: moon upper-right at night, sun matching the drawn disc by day. */
+private fun cloudLightFor(state: AtmosphereState): Pair<Float, Float> {
+    if (state.isNight || state.feel == WeatherFeel.Night) return 0.78f to 0.20f
+    return when (state.feel) {
+        WeatherFeel.WarmPartly -> 0.22f to 0.58f
+        WeatherFeel.Clear -> 0.76f to 0.20f
+        else -> 0.68f to 0.18f
     }
 }
 
