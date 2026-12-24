@@ -1,5 +1,7 @@
 package com.aether.weather.ui.atmosphere
 
+import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,24 +13,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.aether.weather.data.AtmosphereState
 import com.aether.weather.data.WeatherFeel
+import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.sin
-import kotlin.random.Random
 
 /**
- * Multi-layer drifting cumulus drawn as soft volumes:
- * rounded billows, a darker shaded belly, a lighter crown, and edges that
- * fade into the sky. Sun by day, weaker cool moon light by night.
- * Overcast / rain / snow / storm stay flatter and greyer.
- * Far cloud pales into the horizon; near cloud stays more solid.
+ * Continuous cloud field from layered value noise.
+ * Forecast cover sets the density threshold. Wind advects the field.
+ * Lighting comes from the sun or moon. No circles, ovals, or puffs.
  */
 @Composable
 fun DriftingCloudLayer(
@@ -39,43 +41,32 @@ fun DriftingCloudLayer(
 ) {
     if (state.cloudDensity < 0.04f) return
 
-    val sim = remember { CloudField() }
     var frameTick by remember { mutableIntStateOf(0) }
+    var timeSec by remember { mutableFloatStateOf(0f) }
     var widthPx by remember { mutableFloatStateOf(0f) }
     var heightPx by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(
-        state.cloudDensity,
-        state.windStrength,
-        state.heavyClouds,
-        state.isNight,
-        state.feel
-    ) {
-        sim.configure(
-            density = state.cloudDensity,
-            wind = state.windStrength,
-            heavy = state.heavyClouds,
-            night = state.isNight,
-            feel = state.feel
-        )
+    val shaderBrush = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) CloudShaderBrush() else null
     }
+    val cpuField = remember { CpuCloudField() }
 
     LaunchedEffect(Unit) {
         var last = 0L
+        var elapsed = 0f
         while (true) {
             withFrameNanos { now ->
                 if (last == 0L) last = now
                 val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.048f)
                 last = now
-                if (widthPx > 1f && heightPx > 1f && sim.isActive()) {
-                    sim.step(dt, widthPx, heightPx)
-                    frameTick++
-                }
+                elapsed += dt
+                timeSec = elapsed
+                frameTick++
             }
         }
     }
 
     val tick = frameTick
+    val time = timeSec
     Canvas(
         modifier
             .fillMaxSize()
@@ -85,438 +76,242 @@ fun DriftingCloudLayer(
             }
     ) {
         if (tick >= 0 && size.width > 1f) {
-            sim.draw(this, lightX, lightY)
+            drawNoiseClouds(
+                scope = this,
+                state = state,
+                lightX = lightX,
+                lightY = lightY,
+                time = time,
+                shaderBrush = shaderBrush,
+                cpuField = cpuField
+            )
         }
     }
 }
 
-private class CloudSprite(
-    var x: Float,
-    var y: Float,
-    var scale: Float,
-    val layer: Int,
-    val seed: Int,
-    val lobeCount: Int,
-    val flatness: Float
-)
+private fun drawNoiseClouds(
+    scope: DrawScope,
+    state: AtmosphereState,
+    lightX: Float,
+    lightY: Float,
+    time: Float,
+    shaderBrush: CloudShaderBrush?,
+    cpuField: CpuCloudField
+) {
+    val palette = cloudFieldPalette(state)
+    val heavy = state.heavyClouds ||
+        state.feel == WeatherFeel.Rain ||
+        state.feel == WeatherFeel.Snow ||
+        state.feel == WeatherFeel.Storm ||
+        state.feel == WeatherFeel.Blizzard ||
+        (state.feel == WeatherFeel.Cloudy && state.cloudDensity >= 0.72f)
+    if (shaderBrush != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        shaderBrush.update(
+            width = scope.size.width,
+            height = scope.size.height,
+            time = time,
+            wind = state.windStrength.coerceIn(0.05f, 1f),
+            cover = state.cloudDensity.coerceIn(0f, 1f),
+            lightX = lightX,
+            lightY = lightY,
+            night = state.isNight,
+            heavy = heavy,
+            body = palette.bodyRgb,
+            lit = palette.litRgb,
+            shade = palette.shadeRgb,
+            haze = palette.hazeRgb
+        )
+        scope.drawRect(brush = shaderBrush.brush)
+        return
+    }
+    cpuField.draw(
+        scope = scope,
+        time = time,
+        wind = state.windStrength,
+        cover = state.cloudDensity,
+        lightX = lightX,
+        lightY = lightY,
+        night = state.isNight,
+        heavy = heavy,
+        palette = palette
+    )
+}
 
-private class CloudField {
-    private val clouds = ArrayList<CloudSprite>(18)
-    private var density = 0f
-    private var wind = 0.25f
-    private var heavy = false
-    private var night = false
-    private var cirrus = false
-    private var feel = WeatherFeel.Cloudy
-    private var layoutKey = ""
+private data class CloudFieldPalette(
+    val body: Color,
+    val lit: Color,
+    val shade: Color,
+    val haze: Color
+) {
+    val bodyRgb = floatArrayOf(body.red, body.green, body.blue)
+    val litRgb = floatArrayOf(lit.red, lit.green, lit.blue)
+    val shadeRgb = floatArrayOf(shade.red, shade.green, shade.blue)
+    val hazeRgb = floatArrayOf(haze.red, haze.green, haze.blue)
+}
 
-    fun isActive(): Boolean = density >= 0.04f
+private fun cloudFieldPalette(state: AtmosphereState): CloudFieldPalette {
+    val heavy = state.heavyClouds ||
+        state.feel == WeatherFeel.Rain ||
+        state.feel == WeatherFeel.Snow ||
+        state.feel == WeatherFeel.Storm ||
+        state.feel == WeatherFeel.Blizzard ||
+        (state.feel == WeatherFeel.Cloudy && state.cloudDensity >= 0.72f)
+    return when {
+        state.isNight && heavy -> CloudFieldPalette(
+            body = Color(0xFF6E7A96),
+            lit = Color(0xFF93A0BA),
+            shade = Color(0xFF3C465C),
+            haze = Color(0xFF4A556C)
+        )
+        state.isNight -> CloudFieldPalette(
+            body = Color(0xFF8A96B4),
+            lit = Color(0xFFB7C2DA),
+            shade = Color(0xFF4A5670),
+            haze = Color(0xFF5A6780)
+        )
+        heavy -> CloudFieldPalette(
+            body = Color(0xFFD5DCE2),
+            lit = Color(0xFFE8EDF1),
+            shade = Color(0xFF6E7A86),
+            haze = Color(0xFFD0D6DC)
+        )
+        else -> CloudFieldPalette(
+            body = Color(0xFFD4DEE8),
+            lit = Color(0xFFF2F6F8),
+            shade = Color(0xFF6E7E90),
+            haze = Color(0xFFE4EBF0)
+        )
+    }
+}
 
-    fun configure(
-        density: Float,
+/** API 26–32 fallback: the same noise field baked into a bitmap each frame. */
+private class CpuCloudField {
+    private var bitmap: Bitmap? = null
+    private var pixels: IntArray = IntArray(0)
+    private var bw = 0
+    private var bh = 0
+
+    fun draw(
+        scope: DrawScope,
+        time: Float,
         wind: Float,
-        heavy: Boolean,
+        cover: Float,
+        lightX: Float,
+        lightY: Float,
         night: Boolean,
-        feel: WeatherFeel
+        heavy: Boolean,
+        palette: CloudFieldPalette
     ) {
-        this.density = density.coerceIn(0f, 1f)
-        this.wind = wind.coerceIn(0.05f, 1f)
-        this.heavy = heavy
-        this.night = night
-        this.feel = feel
-        this.cirrus = feel == WeatherFeel.Clear || feel == WeatherFeel.Night
-        val key = "${(this.density * 20).toInt()}|$heavy|$night|$cirrus|${feel.name}"
-        if (key != layoutKey) {
-            layoutKey = key
-            rebuild()
-        }
-    }
-
-    private fun rebuild() {
-        val want = when {
-            density < 0.04f -> 0
-            cirrus -> (3 + density * 4).toInt().coerceIn(3, 5)
-            density < 0.35f -> (4 + density * 5).toInt().coerceIn(4, 6)
-            density < 0.7f -> (5 + density * 5).toInt().coerceIn(5, 8)
-            else -> (8 + density * 5).toInt().coerceIn(8, 12)
-        }
-        clouds.clear()
-        val rng = Random(42 + (density * 100).toInt() + if (heavy) 17 else 0)
-        repeat(want) { i ->
-            val layer = when {
-                cirrus -> 0
-                i % 5 == 0 -> 0
-                i % 5 <= 2 -> 1
-                else -> 2
-            }
-            val yBase = when (layer) {
-                0 -> 0.14f + rng.nextFloat() * 0.22f
-                1 -> 0.24f + rng.nextFloat() * 0.30f
-                else -> 0.34f + rng.nextFloat() * 0.32f
-            }
-            val scaleMul = when (layer) {
-                0 -> 0.62f + rng.nextFloat() * 0.28f
-                1 -> 0.92f + rng.nextFloat() * 0.38f
-                else -> 1.18f + rng.nextFloat() * 0.52f
-            }
-            clouds += CloudSprite(
-                x = rng.nextFloat(),
-                y = yBase,
-                scale = scaleMul,
-                layer = layer,
-                seed = rng.nextInt(),
-                lobeCount = if (cirrus) 4 + rng.nextInt(2) else 6 + rng.nextInt(3),
-                flatness = if (cirrus) 1.85f + rng.nextFloat() * 0.4f else 1.28f + rng.nextFloat() * 0.28f
-            )
-        }
-    }
-
-    fun step(dt: Float, w: Float, h: Float) {
-        if (!isActive() || w < 1f) return
-        val base = (18f + wind * 55f) * dt
-        for (c in clouds) {
-            val speed = when (c.layer) {
-                0 -> base * 0.35f
-                1 -> base * 0.7f
-                else -> base * 1.15f
-            }
-            c.x += speed / w
-            if (c.x > 1.35f) c.x -= 2.5f
-            if (c.x < -1.35f) c.x += 2.5f
-        }
-    }
-
-    fun draw(scope: DrawScope, lightX: Float, lightY: Float) {
-        if (!isActive()) return
         val w = scope.size.width
         val h = scope.size.height
-        val flatLid = heavy || feel == WeatherFeel.Rain || feel == WeatherFeel.Snow ||
-            feel == WeatherFeel.Storm || feel == WeatherFeel.Blizzard ||
-            (feel == WeatherFeel.Cloudy && density >= 0.72f)
-        for (layer in 0..2) {
-            for (c in clouds) {
-                if (c.layer != layer) continue
-                val cx = c.x * w
-                val cy = c.y * h
-                val baseR = (minOf(w, h) * 0.092f) * c.scale *
-                    (if (heavy) 1.10f else 1f) *
-                    (0.88f + density * 0.22f)
-                val horizon = (cy / h).coerceIn(0f, 1f)
-                val layerAlpha = when {
-                    night -> when (layer) {
-                        0 -> 0.16f + density * 0.10f
-                        1 -> 0.24f + density * 0.12f
-                        else -> 0.32f + density * 0.14f
-                    }
-                    else -> when (layer) {
-                        0 -> 0.34f + density * 0.12f
-                        1 -> 0.52f + density * 0.16f
-                        else -> 0.66f + density * 0.18f
-                    }
-                }.coerceAtMost(if (night) 0.50f else 0.88f)
-                // Far cloud softens toward the horizon; near stays more solid.
-                val depthFade = when (layer) {
-                    0 -> (0.78f - horizon * 0.26f).coerceIn(0.46f, 0.78f)
-                    1 -> (0.92f - horizon * 0.10f).coerceIn(0.80f, 0.92f)
-                    else -> 1f
+        val nw = (w * 0.28f).toInt().coerceIn(96, 220)
+        val nh = (h * 0.28f).toInt().coerceIn(160, 420)
+        if (bitmap == null || bw != nw || bh != nh) {
+            bw = nw
+            bh = nh
+            pixels = IntArray(nw * nh)
+            bitmap = Bitmap.createBitmap(nw, nh, Bitmap.Config.ARGB_8888)
+        }
+        val bmp = bitmap ?: return
+        val threshold = lerp(0.62f, 0.28f, cover.coerceIn(0f, 1f))
+        val edge = lerp(0.14f, 0.09f, cover.coerceIn(0f, 1f))
+        val contrast = (if (heavy) 0.62f else 1f) * (if (night) 0.78f else 1f)
+        val windClamped = wind.coerceIn(0.05f, 1f)
+        for (y in 0 until nh) {
+            val v = (y + 0.5f) / nh
+            for (x in 0 until nw) {
+                val u = (x + 0.5f) / nw
+                val aspect = w / h
+                val farN = fbm(u * aspect * 2.4f - time * windClamped * 0.035f, v * 3.1f + 0.15f)
+                val midN = fbm(u * aspect * 3.6f - time * windClamped * 0.070f, v * 4.4f + 1.7f)
+                val nearN = fbm(u * aspect * 5.1f - time * windClamped * 0.115f, v * 6.0f + 3.4f)
+                var density = farN * 0.34f + midN * 0.38f + nearN * 0.28f
+                density = smoothstep(0.34f, 0.70f, density)
+                val band = smoothstep(0.00f, 0.10f, v) * (1f - smoothstep(0.78f, 1.0f, v))
+                density *= lerp(0.72f, 1f, band)
+                val mask = smoothstep(threshold, threshold + edge, density)
+                if (mask < 0.01f) {
+                    pixels[y * nw + x] = 0
+                    continue
                 }
-                drawSoftCumulus(
-                    scope = scope,
-                    center = Offset(cx, cy),
-                    baseR = baseR,
-                    lobeCount = c.lobeCount,
-                    seed = c.seed,
-                    flatness = c.flatness,
-                    alpha = layerAlpha * depthFade,
-                    night = night,
-                    heavy = heavy,
-                    cirrus = cirrus,
-                    flatLid = flatLid,
-                    layer = layer,
-                    light = Offset(lightX * w, lightY * h),
-                    horizon = horizon
+                val dx = lightX - u
+                val dy = lightY - v
+                val len = hypot(dx, dy).coerceAtLeast(0.0001f)
+                var toward = fbm(
+                    (u + dx / len * 0.045f) * aspect * 3.6f - time * windClamped * 0.070f,
+                    (v + dy / len * 0.045f) * 4.4f + 1.7f
                 )
+                toward = smoothstep(0.34f, 0.70f, toward)
+                val litFace = ((toward - density) * 3.2f + 0.48f).coerceIn(0f, 1f)
+                var below = fbm(
+                    u * aspect * 3.6f - time * windClamped * 0.070f,
+                    (v + 0.035f) * 4.4f + 1.7f
+                )
+                below = smoothstep(0.34f, 0.70f, below)
+                val belly = ((below - density) * 3.4f).coerceIn(0f, 1f)
+                val thick = smoothstep(threshold + edge, threshold + edge + 0.22f, density)
+                var col = lerp(palette.shade, palette.body, (litFace * contrast + 0.12f).coerceIn(0f, 1f))
+                col = lerp(col, palette.lit, litFace * 0.70f * contrast)
+                col = lerp(col, palette.shade, belly * 0.70f * contrast + thick * 0.28f)
+                val horizon = smoothstep(0.48f, 0.98f, v)
+                col = lerp(col, palette.haze, horizon * 0.32f + (1f - nearN) * 0.06f)
+                var alpha = mask * lerp(0.96f, 0.70f, horizon) * lerp(0.88f, 1f, cover)
+                if (night) alpha *= 0.90f
+                pixels[y * nw + x] = col.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
             }
         }
-    }
-}
-
-private data class Billow(
-    val center: Offset,
-    val radius: Float,
-    val shadeBias: Float
-)
-
-/**
- * Soft cumulus volume: overlapping rounded billows, shaded underside,
- * lighter crown, and every edge faded to the sky. No hard circle rims.
- */
-private fun drawSoftCumulus(
-    scope: DrawScope,
-    center: Offset,
-    baseR: Float,
-    lobeCount: Int,
-    seed: Int,
-    flatness: Float,
-    alpha: Float,
-    night: Boolean,
-    heavy: Boolean,
-    cirrus: Boolean,
-    flatLid: Boolean,
-    layer: Int,
-    light: Offset,
-    horizon: Float
-) {
-    if (alpha < 0.04f) return
-    val rng = Random(seed)
-    val palette = cloudPalette(night, heavy, cirrus, flatLid, layer, horizon)
-    val dx = light.x - center.x
-    val dy = light.y - center.y
-    val dist = hypot(dx, dy).coerceAtLeast(1f)
-    val lx = dx / dist
-    val ly = dy / dist
-    // Keep some belly/crown contrast even on overcast, but flatten rain/snow/storm.
-    val contrast = when {
-        flatLid && night -> 0.42f
-        flatLid -> 0.48f
-        night -> 0.58f
-        else -> 1f
-    }
-    val farSoft = layer == 0
-    val halfW = baseR * flatness * (if (cirrus) 1.42f else 1.62f)
-    val billows = buildBillows(
-        rng = rng,
-        center = center,
-        baseR = baseR,
-        halfW = halfW,
-        lobeCount = lobeCount,
-        cirrus = cirrus,
-        flatLid = flatLid
-    )
-
-    // Shared belly wash so the mass has a darker underside before individual lobes.
-    val belly = center + Offset(-lx * baseR * 0.08f, baseR * (if (cirrus) 0.10f else 0.22f))
-    drawSoftPuff(
-        scope = scope,
-        center = belly,
-        radius = halfW * 0.92f,
-        lit = palette.shade,
-        body = palette.shade,
-        shade = palette.shade,
-        alpha = alpha * (if (night) 0.34f else 0.30f) * (if (flatLid) 0.82f else 1f),
-        farSoft = true,
-        bellyOnly = true
-    )
-
-    // Lower shaded billows first, then body, then the lit crown.
-    val ordered = billows.sortedByDescending { it.center.y }
-    for (billow in ordered) {
-        val lobe = billow.center
-        val r = billow.radius * if (farSoft) 1.12f else 1f
-        val shadeAmt = billow.shadeBias
-        val hi = lobe + Offset(
-            lx * r * 0.22f * contrast,
-            -r * 0.26f + ly * r * 0.10f * contrast
-        )
-        val bodyTone = lerp(palette.body, palette.shade, shadeAmt * 0.55f)
-        val litTone = lerp(palette.lit, palette.body, shadeAmt * 0.35f)
-        drawSoftPuff(
-            scope = scope,
-            center = lobe,
-            radius = r,
-            lit = litTone,
-            body = bodyTone,
-            shade = palette.shade,
-            alpha = alpha * (0.78f + 0.18f * (1f - shadeAmt)),
-            farSoft = farSoft,
-            bellyOnly = false
-        )
-        // Smaller lit wash toward the sun/moon, also fully faded at its own edge.
-        if (shadeAmt < 0.55f) {
-            drawSoftPuff(
-                scope = scope,
-                center = hi,
-                radius = r * 0.62f,
-                lit = palette.lit,
-                body = litTone,
-                shade = bodyTone,
-                alpha = alpha * 0.28f * contrast * (1f - shadeAmt),
-                farSoft = true,
-                bellyOnly = false
-            )
-        }
-    }
-
-    // Soft crown light along the top of the mass, faded so it never draws a rim.
-    if (!cirrus) {
-        val crown = center + Offset(lx * halfW * 0.18f * contrast, -baseR * 0.42f)
-        drawSoftPuff(
-            scope = scope,
-            center = crown,
-            radius = halfW * 0.62f,
-            lit = palette.lit,
-            body = palette.lit,
-            shade = palette.body,
-            alpha = alpha * (if (night) 0.16f else 0.22f) * contrast,
-            farSoft = true,
-            bellyOnly = false
+        bmp.setPixels(pixels, 0, nw, 0, 0, nw, nh)
+        scope.drawImage(
+            image = bmp.asImageBitmap(),
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(w.toInt(), h.toInt()),
+            filterQuality = FilterQuality.Medium
         )
     }
 }
 
-private fun buildBillows(
-    rng: Random,
-    center: Offset,
-    baseR: Float,
-    halfW: Float,
-    lobeCount: Int,
-    cirrus: Boolean,
-    flatLid: Boolean
-): List<Billow> {
-    val billows = ArrayList<Billow>(14)
-    val lobes = if (cirrus) lobeCount.coerceIn(4, 5) else lobeCount.coerceIn(6, 8)
-    val riseScale = when {
-        cirrus -> 0.22f
-        flatLid -> 0.32f
-        else -> 0.52f
-    }
-    for (i in 0 until lobes) {
-        val t = if (lobes == 1) 0.5f else i / (lobes - 1f)
-        val jitterX = (rng.nextFloat() - 0.5f) * 0.10f
-        val jitterY = (rng.nextFloat() - 0.5f) * 0.12f
-        val ox = (-0.92f + (t + jitterX) * 1.84f) * halfW
-        val rise = sin((t.coerceIn(0f, 1f)) * Math.PI.toFloat()) * baseR * riseScale
-        val oy = -baseR * 0.08f - rise + jitterY * baseR
-        val edge = i == 0 || i == lobes - 1
-        val r = baseR * when {
-            cirrus -> 0.34f + rng.nextFloat() * 0.12f
-            edge -> 0.46f + rng.nextFloat() * 0.10f
-            else -> 0.58f + rng.nextFloat() * 0.20f
-        }
-        billows += Billow(
-            center = center + Offset(ox, oy),
-            radius = r,
-            shadeBias = 0.18f + (1f - sin(t * Math.PI.toFloat())) * 0.22f
-        )
-    }
-    if (!cirrus) {
-        // Extra overlapping masses so the silhouette is a volume, not a scalloped row.
-        val extras = 3 + rng.nextInt(3)
-        repeat(extras) {
-            val ox = (rng.nextFloat() - 0.5f) * halfW * 1.35f
-            val oy = -baseR * (0.18f + rng.nextFloat() * 0.42f)
-            val r = baseR * (0.42f + rng.nextFloat() * 0.28f)
-            billows += Billow(
-                center = center + Offset(ox, oy),
-                radius = r,
-                shadeBias = 0.08f + rng.nextFloat() * 0.12f
-            )
-        }
-        // Lower belly lumps, darker and slightly smaller.
-        repeat(3) {
-            val ox = (rng.nextFloat() - 0.5f) * halfW * 1.20f
-            val oy = baseR * (0.10f + rng.nextFloat() * 0.16f)
-            val r = baseR * (0.38f + rng.nextFloat() * 0.16f)
-            billows += Billow(
-                center = center + Offset(ox, oy),
-                radius = r,
-                shadeBias = 0.62f + rng.nextFloat() * 0.18f
-            )
-        }
-    }
-    return billows
+private fun hash(x: Int, y: Int): Float {
+    var n = x * 374761393 + y * 668265263
+    n = (n xor (n ushr 13)) * 1274126177
+    n = n xor (n ushr 16)
+    return (n and 0x7fffffff) / 2147483647f
 }
 
-/**
- * One rounded billow. Radial falloff ends fully transparent so the circle
- * clip never shows as an outline.
- */
-private fun drawSoftPuff(
-    scope: DrawScope,
-    center: Offset,
-    radius: Float,
-    lit: Color,
-    body: Color,
-    shade: Color,
-    alpha: Float,
-    farSoft: Boolean,
-    bellyOnly: Boolean
-) {
-    if (alpha < 0.02f || radius < 1f) return
-    val fadeR = radius * if (farSoft) 1.55f else 1.38f
-    val core = if (bellyOnly) 0.22f else if (farSoft) 0.42f else 0.58f
-    // Fade through the body into the sky. Dark rims on each lobe read as outlines.
-    val edge = if (bellyOnly) shade else body
-    scope.drawCircle(
-        brush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0.00f to lit.copy(alpha = alpha * if (bellyOnly) 0.55f else 0.92f),
-                0.28f to body.copy(alpha = alpha * core),
-                0.58f to lerp(body, shade, if (bellyOnly) 0.15f else 0.18f)
-                    .copy(alpha = alpha * if (farSoft) 0.20f else 0.28f),
-                0.82f to edge.copy(alpha = alpha * if (farSoft) 0.05f else 0.08f),
-                1.00f to edge.copy(alpha = 0f)
-            ),
-            center = center,
-            radius = fadeR
-        ),
-        radius = fadeR,
-        center = center
-    )
+private fun valueNoise(x: Float, y: Float): Float {
+    val x0 = floor(x).toInt()
+    val y0 = floor(y).toInt()
+    val fx = x - x0
+    val fy = y - y0
+    val sx = fx * fx * (3f - 2f * fx)
+    val sy = fy * fy * (3f - 2f * fy)
+    val n00 = hash(x0, y0)
+    val n10 = hash(x0 + 1, y0)
+    val n01 = hash(x0, y0 + 1)
+    val n11 = hash(x0 + 1, y0 + 1)
+    val nx0 = n00 * (1f - sx) + n10 * sx
+    val nx1 = n01 * (1f - sx) + n11 * sx
+    return nx0 * (1f - sy) + nx1 * sy
 }
 
-private data class CloudPalette(val body: Color, val lit: Color, val shade: Color)
-
-private fun cloudPalette(
-    night: Boolean,
-    heavy: Boolean,
-    cirrus: Boolean,
-    flatLid: Boolean,
-    layer: Int,
-    horizon: Float
-): CloudPalette {
-    val raw = when {
-        night && (heavy || flatLid) -> CloudPalette(
-            body = Color(0xFF3A4256),
-            lit = Color(0xFF66708A),
-            shade = Color(0xFF1C2230)
-        )
-        night -> CloudPalette(
-            body = Color(0xFF465068),
-            lit = Color(0xFF8490AE),
-            shade = Color(0xFF242A3C)
-        )
-        heavy || flatLid -> CloudPalette(
-            body = Color(0xFFB0B8C2),
-            lit = Color(0xFFD4DAE0),
-            shade = Color(0xFF6A7380)
-        )
-        cirrus -> CloudPalette(
-            body = Color(0xFFE4EAF2),
-            lit = Color(0xFFF6F8FB),
-            shade = Color(0xFFB0BCCE)
-        )
-        else -> CloudPalette(
-            // Soft blue-grey volume on Aether skies; not Cielo’s photographic palette.
-            body = Color(0xFFD2DCE6),
-            lit = Color(0xFFF3F6F8),
-            shade = Color(0xFF7E8C9C)
-        )
+private fun fbm(x: Float, y: Float): Float {
+    var sum = 0f
+    var amp = 0.5f
+    var px = x
+    var py = y
+    var norm = 0f
+    repeat(5) {
+        sum += amp * valueNoise(px, py)
+        px = px * 2.03f + 17.1f
+        py = py * 2.03f + 9.7f
+        norm += amp
+        amp *= 0.5f
     }
-    val hazeAmt = when (layer) {
-        0 -> 0.32f + horizon * 0.22f
-        1 -> 0.10f + horizon * 0.08f
-        else -> 0f
-    }
-    if (hazeAmt <= 0.01f) return raw
-    val haze = when {
-        night -> Color(0xFF6A7388)
-        heavy || flatLid -> Color(0xFFD0D5DC)
-        else -> Color(0xFFE8EEF2)
-    }
-    return CloudPalette(
-        body = lerp(raw.body, haze, hazeAmt),
-        lit = lerp(raw.lit, haze, hazeAmt * 0.7f),
-        shade = lerp(raw.shade, haze, hazeAmt * 0.45f)
-    )
+    return sum / norm
 }
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
