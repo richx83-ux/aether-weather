@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.aether.weather.data.WeatherFeel
 import com.aether.weather.ui.atmosphere.AtmosphereBackdrop
 import com.aether.weather.ui.atmosphere.LocalSettlingSnow
 import com.aether.weather.ui.atmosphere.LocalSnowShelfRegistry
@@ -29,7 +30,7 @@ import com.aether.weather.ui.screens.SettingsOverlay
 fun AetherRoot(viewModel: WeatherViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sky = state.displayedAtmosphere
-    val colors = inkColors(sky.lightInk)
+    val colors = inkColors(sky.lightInk, fog = sky.feel == WeatherFeel.Fog)
     val snowShelves = rememberSnowShelfRegistry()
     val settlingSnow = rememberSettlingSnowController()
     val seasonalPack = state.displayedSeasonalPack

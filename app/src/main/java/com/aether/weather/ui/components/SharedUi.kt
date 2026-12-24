@@ -53,13 +53,13 @@ data class InkColors(
     val onDarkSky: Boolean
 )
 
-fun inkColors(lightInk: Boolean): InkColors = if (lightInk) {
+fun inkColors(lightInk: Boolean, fog: Boolean = false): InkColors = if (lightInk) {
     InkColors(
         primary = Color(0xFFF4F7FF),
-        soft = Color(0xB8F4F7FF),
-        muted = Color(0xB8F4F7FF),
-        glass = Color(0x29FFFFFF),
-        glassBorder = Color(0x47FFFFFF),
+        soft = if (fog) Color(0xE6F4F7FF) else Color(0xB8F4F7FF),
+        muted = if (fog) Color(0xD6F4F7FF) else Color(0xB8F4F7FF),
+        glass = if (fog) Color(0x52FFFFFF) else Color(0x29FFFFFF),
+        glassBorder = if (fog) Color(0x73FFFFFF) else Color(0x47FFFFFF),
         ctaBg = Color(0xF2FFFFFF),
         ctaFg = Color(0xFF2A3A6A),
         onDarkSky = true
@@ -67,11 +67,11 @@ fun inkColors(lightInk: Boolean): InkColors = if (lightInk) {
 } else {
     InkColors(
         primary = Ink,
-        soft = Color(0xB81A2233),
-        muted = Color(0x8C1A2233),
+        soft = if (fog) Color(0xE01A2233) else Color(0xB81A2233),
+        muted = if (fog) Color(0xC71A2233) else Color(0x8C1A2233),
         // Slightly denser day glass so slate chrome holds over bright sky wash.
-        glass = Color(0x66FFFFFF),
-        glassBorder = Color(0x8CFFFFFF),
+        glass = if (fog) Color(0xA8FFFFFF) else Color(0x66FFFFFF),
+        glassBorder = if (fog) Color(0xB3FFFFFF) else Color(0x8CFFFFFF),
         ctaBg = Ink,
         ctaFg = Color.White,
         onDarkSky = false

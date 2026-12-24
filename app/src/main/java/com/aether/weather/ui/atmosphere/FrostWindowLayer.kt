@@ -79,37 +79,37 @@ fun FrostWindowLayer(
             )
         )
 
-        // Soft frost haze — denser at edges, clearer center
+        // Soft frost haze — packed at the rim, centre left clearer.
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.02f),
-                    Color.White.copy(alpha = 0.08f),
-                    Color(0xFFEAF4FF).copy(alpha = 0.42f)
+                    Color.White.copy(alpha = 0.01f),
+                    Color.White.copy(alpha = 0.04f),
+                    Color(0xFFEAF4FF).copy(alpha = 0.28f)
                 ),
                 center = Offset(w * 0.5f, h * 0.46f),
-                radius = w * 0.88f
+                radius = w * 0.92f
             )
         )
         drawRect(
             brush = Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.62f),
-                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.48f),
+                    Color.White.copy(alpha = 0.10f),
                     Color.Transparent,
                     Color.Transparent,
-                    Color.White.copy(alpha = 0.14f),
-                    Color.White.copy(alpha = 0.55f)
+                    Color.White.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.40f)
                 )
             )
         )
         drawRect(
             brush = Brush.horizontalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.58f),
+                    Color.White.copy(alpha = 0.46f),
                     Color.Transparent,
                     Color.Transparent,
-                    Color.White.copy(alpha = 0.58f)
+                    Color.White.copy(alpha = 0.46f)
                 )
             )
         )
@@ -200,7 +200,7 @@ private data class BloomPatch(
 )
 
 private fun buildFernGarden(): List<FernSeed> = buildList {
-    // Dense packed plumes along all four edges, growing inward.
+    // Feathery plumes along the glass edges, kept short so the centre stays clear.
     fun addEdge(
         count: Int,
         alongTop: Boolean = false,
@@ -225,18 +225,18 @@ private fun buildFernGarden(): List<FernSeed> = buildList {
                 FernSeed(
                     origin = origin,
                     dir = dir,
-                    length = 0.16f + (i % 6) * 0.028f + if (i % 3 == 0) 0.06f else 0f,
+                    length = 0.10f + (i % 5) * 0.016f + if (i % 4 == 0) 0.03f else 0f,
                     curl = if (i % 2 == 0) 0.42f else -0.42f,
-                    branches = 6 + (i % 5),
+                    branches = 4 + (i % 3),
                     phase = i * 0.41f + if (alongTop) 0f else if (alongBottom) 1.7f else if (alongLeft) 3.1f else 4.6f
                 )
             )
         }
     }
-    addEdge(14, alongTop = true)
-    addEdge(14, alongBottom = true)
-    addEdge(12, alongLeft = true)
-    addEdge(12, alongRight = true)
+    addEdge(9, alongTop = true)
+    addEdge(9, alongBottom = true)
+    addEdge(8, alongLeft = true)
+    addEdge(8, alongRight = true)
 
     // Corner fans — densest fern clusters like real window frost
     val corners = listOf(
@@ -246,43 +246,26 @@ private fun buildFernGarden(): List<FernSeed> = buildList {
         Offset(0.98f, 0.97f) to Offset(-1f, -1f)
     )
     corners.forEachIndexed { ci, (o, baseDir) ->
-        for (k in 0 until 7) {
-            val ang = (k - 3) * 0.22f
+        for (k in 0 until 4) {
+            val ang = (k - 1.5f) * 0.24f
             val dx = baseDir.x * cos(ang) - baseDir.y * sin(ang)
             val dy = baseDir.x * sin(ang) + baseDir.y * cos(ang)
             add(
                 FernSeed(
                     origin = o,
                     dir = Offset(dx, dy),
-                    length = 0.20f + k * 0.022f,
+                    length = 0.12f + k * 0.014f,
                     curl = if (k % 2 == 0) 0.5f else -0.45f,
-                    branches = 7 + (k % 3),
+                    branches = 5 + (k % 2),
                     phase = ci * 1.3f + k * 0.5f
                 )
             )
         }
     }
-
-    // Sparse mid-rim only (keep center clear)
-    for (i in 0 until 6) {
-        val a = i * (Math.PI * 2.0 / 6.0) + 0.2
-        val ox = 0.5f + cos(a).toFloat() * 0.40f
-        val oy = 0.5f + sin(a).toFloat() * 0.42f
-        add(
-            FernSeed(
-                origin = Offset(ox, oy),
-                dir = Offset(-cos(a).toFloat(), -sin(a).toFloat()),
-                length = 0.10f + (i % 3) * 0.02f,
-                curl = if (i % 2 == 0) 0.35f else -0.35f,
-                branches = 4 + (i % 2),
-                phase = i * 0.88f
-            )
-        )
-    }
 }
 
 private fun buildSparkles(): List<Sparkle> =
-    List(64) { i ->
+    List(36) { i ->
         val rng = Random(i * 97 + 13)
         Sparkle(
             x = rng.nextFloat(),
@@ -293,8 +276,8 @@ private fun buildSparkles(): List<Sparkle> =
     }.filter { s ->
         val dx = s.x - 0.5f
         val dy = s.y - 0.48f
-        // Prefer rim; leave center mostly clear
-        dx * dx + dy * dy > 0.07f
+        // Rim sparkle only; keep the centre clear of webbing and glitter.
+        dx * dx + dy * dy > 0.12f
     }
 
 private fun buildBloomPatches(): List<BloomPatch> = listOf(
@@ -368,25 +351,22 @@ private fun DrawScope.drawFernPlume(
                 ice.copy(alpha = 0.52f + (1f - t) * 0.28f),
                 style = Stroke(width = 1.25f, cap = StrokeCap.Round)
             )
-            // Sub-fronds (feathery detail)
-            val sub = pinnaLen * 0.32f
-            for (s in 1..2) {
-                val st = s / 3f
-                val alongLeaf = Offset(
-                    base.x + (tip.x - base.x) * st,
-                    base.y + (tip.y - base.y) * st
-                )
-                drawLine(
-                    ice.copy(alpha = 0.38f),
-                    alongLeaf,
-                    Offset(
-                        alongLeaf.x + px * sign * sub * (1.1f - st) - ux * sub * 0.25f,
-                        alongLeaf.y + py * sign * sub * (1.1f - st) - uy * sub * 0.25f
-                    ),
-                    0.95f,
-                    StrokeCap.Round
-                )
-            }
+            // One short sub-frond keeps the fern feathery without webbing the pane.
+            val sub = pinnaLen * 0.26f
+            val alongLeaf = Offset(
+                base.x + (tip.x - base.x) * 0.45f,
+                base.y + (tip.y - base.y) * 0.45f
+            )
+            drawLine(
+                ice.copy(alpha = 0.32f),
+                alongLeaf,
+                Offset(
+                    alongLeaf.x + px * sign * sub - ux * sub * 0.2f,
+                    alongLeaf.y + py * sign * sub - uy * sub * 0.2f
+                ),
+                0.9f,
+                StrokeCap.Round
+            )
         }
     }
 }

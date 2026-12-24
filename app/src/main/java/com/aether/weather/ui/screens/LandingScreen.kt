@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aether.weather.data.DayForecast
 import com.aether.weather.data.WeatherBundle
+import com.aether.weather.data.WeatherFeel
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
@@ -78,7 +79,10 @@ fun LandingScreen(
     onOpenForecast: () -> Unit,
     onPagerPage: (Int) -> Unit
 ) {
-    val colors = inkColors(state.atmosphere.lightInk)
+    val colors = inkColors(
+        state.displayedAtmosphere.lightInk,
+        fog = state.displayedAtmosphere.feel == WeatherFeel.Fog
+    )
     val weather = state.weather
 
     Column(
@@ -285,7 +289,10 @@ private fun LandingDayPage(
     focusedDayIndex: Int?,
     state: AetherUiState
 ) {
-    val colors = inkColors(state.atmosphere.lightInk)
+    val colors = inkColors(
+        state.displayedAtmosphere.lightInk,
+        fog = state.displayedAtmosphere.feel == WeatherFeel.Fog
+    )
     val unit = state.settings.tempUnit
     val day: DayForecast? = focusedDayIndex?.let { weather.days.getOrNull(it) }
     val hours = weather.hoursForLanding(focusedDayIndex)

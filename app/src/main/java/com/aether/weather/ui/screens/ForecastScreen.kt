@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aether.weather.data.WeatherFeel
 import com.aether.weather.data.WeatherMapping
 import com.aether.weather.data.WeatherUiStatus
 import com.aether.weather.ui.AetherUiState
@@ -80,7 +81,10 @@ fun ForecastScreen(
     /** Re-tap an already-selected non-NOW day → Landing focused on that day. */
     onOpenLandingDay: (Int) -> Unit
 ) {
-    val colors = inkColors(state.atmosphere.lightInk)
+    val colors = inkColors(
+        state.displayedAtmosphere.lightInk,
+        fog = state.displayedAtmosphere.feel == WeatherFeel.Fog
+    )
     val weather = state.weather
     val unit = state.settings.tempUnit
 
@@ -201,9 +205,9 @@ fun ForecastScreen(
                                                     SelectFill.copy(
                                                         alpha = when {
                                                             isToday && !selected ->
-                                                                if (state.atmosphere.lightInk) 0.16f else 0.28f
+                                                                if (state.displayedAtmosphere.lightInk) 0.16f else 0.28f
                                                             else ->
-                                                                if (state.atmosphere.lightInk) 0.28f else 0.55f
+                                                                if (state.displayedAtmosphere.lightInk) 0.28f else 0.55f
                                                         }
                                                     )
                                                 } else {

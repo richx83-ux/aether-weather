@@ -21,6 +21,7 @@ import kotlin.math.sin
 
 /**
  * Soft multi-layer mist for Fog atmospheres — no frame/controls, gentle horizontal drift.
+ * Veil stays light enough that temperature, hourly rows, badges, and glass remain readable.
  */
 @Composable
 fun FogMistLayer(
@@ -51,33 +52,35 @@ fun FogMistLayer(
         if (tick < 0 || size.width < 1f) return@Canvas
         val w = size.width
         val h = size.height
-        val baseAlpha = if (night) 0.22f else 0.38f
+        // Night fog uses light ink, so the mist stays cooler and thinner than a white wash.
+        val mist = if (night) Color(0xFFC5D0E4) else Color.White
+        val baseAlpha = if (night) 0.10f else 0.16f
 
-        // Soft overall veil
+        // Soft overall veil — present, but not a bleach over the UI.
         drawRect(
             brush = Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = baseAlpha * 0.35f),
-                    Color.White.copy(alpha = baseAlpha * 0.55f),
-                    Color.White.copy(alpha = baseAlpha * 0.85f)
+                    mist.copy(alpha = baseAlpha * 0.28f),
+                    mist.copy(alpha = baseAlpha * 0.42f),
+                    mist.copy(alpha = baseAlpha * 0.55f)
                 )
             )
         )
 
-        // Drifting mist bands (far → near)
+        // Drifting mist bands (far → near), kept translucent.
         for (i in 0 until 5) {
             val phase = time * (0.12f + i * 0.03f) + i * 1.7f
             val drift = sin(phase) * (28f + i * 10f) + time * (6f + i * 3f) % (w * 0.4f)
             val y = h * (0.28f + i * 0.12f) + sin(phase * 0.7f) * 10f
             val bandH = h * (0.10f + i * 0.015f)
-            val alpha = (if (night) 0.18f else 0.32f) + i * 0.04f
+            val alpha = (if (night) 0.08f else 0.14f) + i * 0.015f
             drawRect(
                 brush = Brush.horizontalGradient(
                     listOf(
                         Color.Transparent,
-                        Color.White.copy(alpha = alpha * 0.55f),
-                        Color.White.copy(alpha = alpha),
-                        Color.White.copy(alpha = alpha * 0.55f),
+                        mist.copy(alpha = alpha * 0.55f),
+                        mist.copy(alpha = alpha),
+                        mist.copy(alpha = alpha * 0.55f),
                         Color.Transparent
                     )
                 ),
@@ -86,12 +89,12 @@ fun FogMistLayer(
             )
         }
 
-        // Ground-hugging denser mist
+        // Ground mist stays visible, but the lower UI band is not washed out.
         drawRect(
             brush = Brush.verticalGradient(
                 listOf(
                     Color.Transparent,
-                    Color.White.copy(alpha = if (night) 0.28f else 0.48f)
+                    mist.copy(alpha = if (night) 0.12f else 0.20f)
                 )
             ),
             topLeft = Offset(0f, h * 0.62f),
