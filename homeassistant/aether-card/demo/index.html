@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aether Weather Card — demo</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #0e121c;
+        color: #e8ecf5;
+        font-family: "Segoe UI", "Avenir Next", sans-serif;
+      }
+      main {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      h1 {
+        font-size: 1.1rem;
+        font-weight: 600;
+        opacity: 0.85;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 0 0 16px;
+        font-size: 0.85rem;
+        opacity: 0.65;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        background: #2a3550;
+        color: #e8ecf5;
+        cursor: pointer;
+        font-size: 0.8rem;
+      }
+      button:hover {
+        background: #3a4868;
+      }
+      aether-weather-card {
+        display: block;
+      }
+      /* ha-card polyfill for demo */
+      ha-card {
+        display: block;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Aether Lovelace card demo</h1>
+      <p>Mock Home Assistant weather entity — switch condition to preview atmospheres.</p>
+      <div class="controls" id="controls"></div>
+      <aether-weather-card></aether-weather-card>
+    </main>
+    <script type="module">
+      import "../../../dist/aether-card.js";
+
+      const conditions = [
+        "sunny",
+        "clear-night",
+        "partlycloudy",
+        "cloudy",
+        "fog",
+        "rainy",
+        "pouring",
+        "snowy",
+        "lightning-rainy",
+      ];
+
+      const now = Date.now();
+      const hourly = Array.from({ length: 24 }, (_, i) => {
+        const t = new Date(now + i * 3600_000);
+        return {
+          datetime: t.toISOString(),
+          temperature: 18 - Math.abs(i - 6) * 0.7,
+          precipitation_probability: i > 10 && i < 16 ? 70 : 15,
+          precipitation: i > 10 && i < 16 ? 1.2 : 0,
+          condition: i > 10 && i < 16 ? "rainy" : "partlycloudy",
+          is_daytime: t.getHours() >= 6 && t.getHours() < 20,
+        };
+      });
+
+      const daily = Array.from({ length: 10 }, (_, i) => {
+        const t = new Date(now + i * 86400_000);
+        t.setHours(12, 0, 0, 0);
+        const conds = ["sunny", "partlycloudy", "cloudy", "rainy", "snowy", "fog", "lightning-rainy"];
+        return {
+          datetime: t.toISOString(),
+          temperature: 20 - i,
+          templow: 10 - i * 0.4,
+          precipitation_probability: 10 + i * 8,
+          precipitation: i % 3 === 0 ? 2.5 : 0.2,
+          condition: conds[i % conds.length],
+          wind_speed: 12 + i * 2,
+        };
+      });
+
+      function mockHass(condition = "partlycloudy") {
+        const entity = "weather.demo_home";
+        return {
+          states: {
+            "sun.sun": {
+              state: condition === "clear-night" ? "below_horizon" : "above_horizon",
+            },
+            [entity]: {
+              state: condition,
+              last_updated: new Date().toISOString(),
+              attributes: {
+                friendly_name: "Demo Home",
+                temperature: 17.4,
+                apparent_temperature: 15.8,
+                temperature_unit: "°C",
+                wind_speed: 18,
+                wind_speed_unit: "km/h",
+                supported_features: 3,
+              },
+            },
+          },
+          connection: {
+            async subscribeMessage(cb, msg) {
+              queueMicrotask(() => {
+                if (msg.forecast_type === "daily") cb({ type: "daily", forecast: daily });
+                if (msg.forecast_type === "hourly") cb({ type: "hourly", forecast: hourly });
+              });
+              return () => {};
+            },
+          },
+        };
+      }
+
+      const card = document.querySelector("aether-weather-card");
+      card.setConfig({ type: "custom:aether-weather-card", entity: "weather.demo_home" });
+
+      let current = "partlycloudy";
+      const apply = (c) => {
+        current = c;
+        card.hass = mockHass(c);
+      };
+      apply(current);
+
+      const controls = document.getElementById("controls");
+      for (const c of conditions) {
+        const b = document.createElement("button");
+        b.textContent = c;
+        b.addEventListener("click", () => apply(c));
+        controls.appendChild(b);
+      }
+    </script>
+  </body>
+</html>
